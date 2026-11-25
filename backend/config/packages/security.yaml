@@ -1,0 +1,36 @@
+security:
+    # "auto" : Symfony choisit le meilleur algorithme de hachage disponible
+    password_hashers:
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
+
+    # Où retrouver les comptes : dans la table utilisateur, via la colonne email
+    providers:
+        fournisseur_utilisateurs:
+            entity:
+                class: App\Entity\Utilisateur
+                property: email
+
+    firewalls:
+        dev:
+            pattern: ^/(_(profiler|wdt)|css|images|js)/
+            security: false
+        main:
+            lazy: true
+            provider: fournisseur_utilisateurs
+            # Réponse 401 en JSON pour une route protégée sans connexion
+            entry_point: App\Security\PointEntreeApi
+            # Connexion par JSON : le site envoie { "email": "...", "mot_de_passe": "..." }
+            json_login:
+                check_path: api_connexion
+                username_path: email
+                password_path: mot_de_passe
+
+# En test, on hache avec un coût minimal : les tests restent rapides
+when@test:
+    security:
+        password_hashers:
+            Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
+                algorithm: auto
+                cost: 4
+                time_cost: 3
+                memory_cost: 10
