@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --color-fond: #120C08;
+  --color-surface: #1E140D;
+  --color-barre: #2A1708;
+  --color-orange: #FF8A1F;
+  --color-orange-fonce: #C2410C;
+  --color-etoile: #F5B91E;
+  --color-texte-secondaire: #C4B09A;
+  --color-texte-sur-orange: #1A0F05;
+  --font-sans: "Catamaran", sans-serif;
+}

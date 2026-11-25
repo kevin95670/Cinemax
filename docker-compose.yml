@@ -1,0 +1,136 @@
+# ============================================================
+# docker-compose.yml : décrit TOUS les conteneurs du projet.
+# "docker compose up -d"  -> démarre tout
+# "docker compose down"   -> arrête tout
+# Chaque entrée sous "services:" est un conteneur.
+# ============================================================
+
+services:
+
+  # ----------------------------------------------------------
+  # PHP : fait tourner Symfony (l'API)
+  # ----------------------------------------------------------
+  php:
+    # Construit l'image avec le fichier "Dockerfile" de ce dossier
+    build: .
+    # Nom donné à l'image : les services messagerie et planificateur
+    # utilisent la même, elle n'est donc construite qu'une fois.
+    image: cinemax-php
+
+    # Relie le dossier ./backend (sur ton ordinateur) au dossier
+    # /var/www/html (dans le conteneur). Tu modifies le code avec
+    # ton éditeur, le conteneur le voit tout de suite.
+    volumes:
+      - ./backend:/var/www/html
+
+    # Variables d'environnement vues par Symfony.
+    # Elles passent AVANT les fichiers backend/.env : tu n'as donc
+    # rien à modifier dans le .env de Symfony pour le développement.
+    # "&symfony-env" est une étiquette : on la réutilise plus bas
+    # avec "*symfony-env" pour ne pas tout réécrire.
+    environment: &symfony-env
+      APP_ENV: dev
+      APP_SECRET: cle-de-developpement-a-remplacer-en-production
+      TZ: Europe/Paris
+      FRONTEND_URL: http://localhost:5173   # adresse du site Vue
+
+      # Base de données : "mysql" est le NOM du service plus bas.
+      # (À l'intérieur d'un conteneur, "localhost" ne marcherait pas.)
+      DATABASE_URL: "mysql://cinemax:secret@mysql:3306/cinemax?serverVersion=8.4&charset=utf8mb4"
+
+      # Redis : file d'attente des tâches en arrière-plan (Messenger)
+      REDIS_URL: redis://redis:6379
+      MESSENGER_TRANSPORT_DSN: redis://redis:6379/messages
+
+      # E-mails : envoyés vers Mailpit (boîte mail de test),
+      # donc rien ne part vraiment sur Internet.
+      MAILER_DSN: smtp://mailpit:1025
+
+    # Démarre MySQL et Redis avant PHP.
+    depends_on:
+      - mysql
+      - redis
+
+  # ----------------------------------------------------------
+  # NGINX : le serveur web, il reçoit les requêtes du navigateur
+  # et les passe à PHP. Voir le fichier nginx.conf.
+  # ----------------------------------------------------------
+  nginx:
+    image: nginx:1.27-alpine      # image toute faite, pas de Dockerfile
+    ports:
+      - "8000:80"                 # gauche = ton PC, droite = le conteneur
+                                  # -> http://localhost:8000
+    volumes:
+      - ./backend:/var/www/html   # il doit voir le dossier public/ de Symfony
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf   # notre configuration
+    depends_on:
+      - php
+
+  # (Les services "messagerie" et "planificateur" pour les tâches en
+  # arrière-plan seront ajoutés plus tard, à l'étape des notifications.)
+
+  # ----------------------------------------------------------
+  # MYSQL : la base de données (utilisateurs, cinémas, films,
+  # séances, réservations...)
+  # ----------------------------------------------------------
+  mysql:
+    image: mysql:8.4
+    environment:
+      # Ces valeurs créent la base et l'utilisateur au 1er démarrage.
+      # Elles doivent être les mêmes que DATABASE_URL plus haut.
+      MYSQL_DATABASE: cinemax
+      MYSQL_USER: cinemax
+      MYSQL_PASSWORD: secret
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"               # pour t'y connecter avec DBeaver / TablePlus
+    volumes:
+      # Volume nommé (voir "volumes:" tout en bas) : la base survit
+      # même si tu supprimes le conteneur.
+      - mysql-data:/var/lib/mysql
+
+  # ----------------------------------------------------------
+  # REDIS : mémoire rapide (file d'attente, cache)
+  # ----------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+
+  # ----------------------------------------------------------
+  # MAILPIT : fausse boîte mail pour tester les e-mails
+  # ----------------------------------------------------------
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"               # interface web : http://localhost:8025
+      - "1025:1025"               # port SMTP (utilisé par Symfony)
+
+  # ----------------------------------------------------------
+  # FRONTEND : Vue.js + Vite
+  # ----------------------------------------------------------
+  frontend:
+    image: node:22-alpine         # Node suffit, pas besoin de Dockerfile
+    working_dir: /app             # dossier où s'exécute la commande
+    # Installe les dépendances puis lance Vite.
+    # "--host 0.0.0.0" est OBLIGATOIRE : sans ça, Vite n'écoute qu'à
+    # l'intérieur du conteneur et ton navigateur ne peut pas y accéder.
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    ports:
+      - "5173:5173"               # -> http://localhost:5173
+    volumes:
+      - ./frontend:/app
+      # Garde node_modules dans un volume Docker pour ne pas
+      # le mélanger avec ton dossier.
+      - node-modules:/app/node_modules
+    environment:
+      # Adresse de l'API VUE DEPUIS LE CONTENEUR (le service "nginx").
+      # Le site appelle simplement "/api/..." et Vite transmet la demande
+      # à cette adresse (voir vite.config.js) : comme en ligne, le site et
+      # l'API semblent sur le même domaine, donc aucun réglage CORS.
+      CIBLE_API: http://nginx
+    depends_on:
+      - nginx
+
+# Déclaration des volumes nommés (gérés par Docker)
+volumes:
+  mysql-data:
+  node-modules:

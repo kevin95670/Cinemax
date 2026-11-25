@@ -1,0 +1,8 @@
+# Fichiers propres à ton ordinateur ou à ton éditeur
+.DS_Store
+Thumbs.db
+.idea/
+*.log
+
+# Le backend (Symfony) et le frontend (Vue) ont leur propre .gitignore,
+# créé automatiquement : vendor/, var/, node_modules/, dist/...
