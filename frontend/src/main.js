@@ -1,14 +1,15 @@
-import './assets/main.css'
+import "./assets/main.css";
 
-import { createApp } from 'vue'
-import { createPinia } from 'pinia'
+import { createApp } from "vue";
+import { createPinia } from "pinia";
 
-import App from './App.vue'
-import router from './router'
+import App from "./App.vue";
+import routeur from "./router";
 
-const app = createApp(App)
+const application = createApp(App);
 
-app.use(createPinia())
-app.use(router)
+// Pinia AVANT le routeur : le routeur utilise le store de l'utilisateur.
+application.use(createPinia());
+application.use(routeur);
 
-app.mount('#app')
+application.mount("#app");
