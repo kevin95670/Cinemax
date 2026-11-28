@@ -9,7 +9,33 @@ const routeur = createRouter({
     { path: "/", name: "accueil", component: () => import("@/pages/PageAccueil.vue") },
     { path: "/connexion", name: "connexion", component: () => import("@/pages/PageConnexion.vue") },
     { path: "/inscription", name: "inscription", component: () => import("@/pages/PageInscription.vue") },
-    // Exemples pour la suite : meta: { exigeConnexion: true } ou { exigeGerant: true }
+    { path: '/films/:id', name: 'film', component: () => import('../pages/PageFilm.vue') },
+    {
+      path: '/mes-reservations',
+      name: 'mes_reservations',
+      component: () => import('../pages/PageMesReservations.vue'),
+      meta: { exigeConnexion: true },
+    },
+    { path: "/cinemas", name: "cinemas", component: () => import("@/pages/PageCinemas.vue") },
+    { path: "/cinemas/:id", name: "cinema", component: () => import("@/pages/PageCinema.vue") },
+    {
+      path: "/espace-gerant",
+      name: "espace-gerant",
+      component: () => import("@/pages/PageMesCinemas.vue"),
+      meta: { exigeConnexion: true, exigeGerant: true },
+    },
+    {
+      path: "/espace-gerant/cinemas/:id",
+      name: "gerer-cinema",
+      component: () => import("@/pages/PageEspaceGerant.vue"),
+      meta: { exigeConnexion: true, exigeGerant: true },
+    },
+    {
+      path: "/profil",
+      name: "profil",
+      component: () => import("@/pages/PageProfil.vue"),
+      meta: { exigeConnexion: true },
+    },
   ],
 });
 

@@ -107,4 +107,12 @@ class CinemaController extends AbstractController
             $cinema->longitude = $coordonnees['longitude'] ?? null;
         }
     }
+
+    // GET /api/mes-cinemas : tous les cinémas du gérant connecté (un gérant peut en avoir plusieurs)
+    #[Route('/api/mes-cinemas', name: 'cinemas_du_gerant', methods: ['GET'])]
+    #[IsGranted('ROLE_GERANT')]
+    public function lister_du_gerant(#[CurrentUser] Utilisateur $gerant, CinemaRepository $depot_cinemas): JsonResponse
+    {
+        return $this->json($depot_cinemas->findBy(['gerant' => $gerant], ['nom' => 'ASC']), 200, [], ['groups' => ['lecture']]);
+    }
 }

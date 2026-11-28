@@ -53,4 +53,9 @@ class Film
     #[ORM\Column(length: 255, nullable: true)]
     #[Groups(['lecture'])]
     public ?string $affiche_chemin = null;
+
+    // Les acteurs principaux, en une ligne de texte (ex. "Léa Marchand, Idris Okoye")
+    #[ORM\Column(length: 255, nullable: true)]
+    #[Groups(['lecture'])]
+    public ?string $acteurs = null;
 }

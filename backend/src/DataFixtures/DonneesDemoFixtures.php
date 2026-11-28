@@ -31,17 +31,37 @@ class DonneesDemoFixtures extends Fixture
     // Renvoie les films rangés par titre : ['Nuit d'Ambre' => Film, ...]
     private function creer_films(ObjectManager $gestionnaire): array
     {
-        // titre, genre, durée en minutes, réalisateur, date de sortie, affiche
+        // titre, genre, durée en minutes, réalisateur, date de sortie, affiche, acteurs, synopsis
         $donnees = [
-            ["Nuit d'Ambre", 'thriller', 124, 'Camille Vasseur', '2026-11-25', '/affiches/nuit-ambre.webp'],
-            ['Le Dernier Phare', 'drame', 108, null, '2026-10-14', '/affiches/le-dernier-phare.webp'],
-            ["Course à l'Aube", 'science-fiction', 117, null, '2026-09-30', '/affiches/course-a-l-aube.webp'],
-            ['Sable Rouge', 'aventure', 102, null, '2026-11-04', '/affiches/sable-rouge.webp'],
-            ['Les Marées Noires', 'drame', 95, null, '2026-08-19', '/affiches/marees-noires.webp'],
+            [
+                "Nuit d'Ambre", 'thriller', 124, 'Camille Vasseur', '2026-11-25', '/affiches/nuit-ambre.webp',
+                'Léa Marchand, Idris Okoye, Sabine Rochet',
+                "Une nuit d'automne, une inspectrice reçoit un appel anonyme : quelqu'un lui promet de lui livrer le coupable d'une affaire classée depuis dix ans. Mais chaque indice la ramène à sa propre famille.",
+            ],
+            [
+                'Le Dernier Phare', 'drame', 108, null, '2026-10-14', '/affiches/le-dernier-phare.webp',
+                'Gaspard Lenoir, Inès Marchetti',
+                "Sur une île battue par les tempêtes, le dernier gardien de phare refuse l'automatisation de son poste. L'arrivée d'une jeune ingénieure va bousculer ses certitudes et réveiller de vieux secrets.",
+            ],
+            [
+                "Course à l'Aube", 'science-fiction', 117, null, '2026-09-30', '/affiches/course-a-l-aube.webp',
+                'Tom Verdier, Aya Nakamura-Roy, Elias Brandt',
+                "En 2089, un pilote de course est recruté pour un dernier défi : traverser une planète dont le jour dure moins d'une heure. Chaque tour de piste le rapproche d'une vérité sur sa mission.",
+            ],
+            [
+                'Sable Rouge', 'aventure', 102, null, '2026-11-04', '/affiches/sable-rouge.webp',
+                'Malik Benali, Noé Garnier, Clara Dupuis',
+                "Deux frères traversent un désert pour retrouver la carte d'un trésor que leur père a caché avant de disparaître. Entre tempêtes et rencontres imprévues, ils découvrent ce qu'il leur a vraiment laissé.",
+            ],
+            [
+                'Les Marées Noires', 'drame', 95, null, '2026-08-19', '/affiches/marees-noires.webp',
+                'Hélène Brunet, Yann Kervella',
+                "Un village de pêcheurs voit sa vie basculer quand une marée noire souille la côte. Une institutrice décide de rassembler les habitants pour sauver ce qui peut l'être.",
+            ],
         ];
 
         $films = [];
-        foreach ($donnees as [$titre, $genre, $duree_minutes, $realisateur, $date_sortie, $affiche_chemin]) {
+        foreach ($donnees as [$titre, $genre, $duree_minutes, $realisateur, $date_sortie, $affiche_chemin, $acteurs, $synopsis]) {
             $film = new Film();
             $film->titre = $titre;
             $film->genre = $genre;
@@ -49,6 +69,8 @@ class DonneesDemoFixtures extends Fixture
             $film->realisateur = $realisateur;
             $film->date_sortie = new \DateTimeImmutable($date_sortie);
             $film->affiche_chemin = $affiche_chemin;
+            $film->acteurs = $acteurs;
+            $film->synopsis = $synopsis;
 
             // persist : "prépare" l'enregistrement. Rien n'est écrit en base avant flush.
             $gestionnaire->persist($film);

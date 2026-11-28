@@ -98,6 +98,7 @@ class ReservationController extends AbstractController
             'spectateur' => $reservation->utilisateur->nom,
             'seance' => [
                 'id' => $reservation->seance->id,
+                'cinema_id' => $reservation->seance->cinema->id,
                 'film' => $reservation->seance->film->titre,
                 'salle' => $reservation->seance->salle,
                 'version' => $reservation->seance->version,
