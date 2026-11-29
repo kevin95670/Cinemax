@@ -42,4 +42,35 @@ class GeocodageAdresse
 
         return ['latitude' => $latitude, 'longitude' => $longitude];
     }
+
+    // Même API, mais pour un NOM DE VILLE seul (« Lyon »). Renvoie
+    // ['latitude' => ..., 'longitude' => ..., 'ville' => nom officiel], ou null si introuvable.
+    // type=municipality : on ne cherche que des communes, pas des rues qui s'appelleraient « Lyon ».
+    public function trouver_ville(string $ville): ?array
+    {
+        try {
+            $reponse = $this->client_http->request('GET', 'https://api-adresse.data.gouv.fr/search/', [
+                'query' => ['q' => $ville, 'type' => 'municipality', 'limit' => 1],
+                'max_duration' => 4,
+            ]);
+            $donnees = $reponse->toArray();
+        } catch (\Throwable) {
+            return null;
+        }
+
+        $resultat = $donnees['features'][0] ?? null;
+
+        if ($resultat === null || ($resultat['properties']['score'] ?? 0) < 0.4) {
+            return null;
+        }
+
+        [$longitude, $latitude] = $resultat['geometry']['coordinates'];
+
+        return [
+            'latitude' => $latitude,
+            'longitude' => $longitude,
+            // Le nom officiel, bien écrit (« lyon » devient « Lyon »)
+            'ville' => $resultat['properties']['city'] ?? $resultat['properties']['name'] ?? $ville,
+        ];
+    }
 }

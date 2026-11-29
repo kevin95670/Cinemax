@@ -71,4 +71,9 @@ class Cinema
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     public ?Utilisateur $gerant = null;
+
+    // Calculée à chaque recherche "près de moi", jamais enregistrée en base (pas de #[ORM\Column]).
+    // Elle vaut null quand on ne cherche pas autour d'un point.
+    #[Groups(['lecture'])]
+    public ?float $distance_km = null;
 }

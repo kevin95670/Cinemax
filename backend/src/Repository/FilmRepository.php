@@ -6,8 +6,6 @@ use App\Entity\Film;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
-// Le "repository" regroupe les requêtes vers la base pour une entité.
-// Les recherches de films (par genre, par ville...) viendront ici plus tard.
 class FilmRepository extends ServiceEntityRepository
 {
     public function __construct(ManagerRegistry $registre)
@@ -15,16 +13,21 @@ class FilmRepository extends ServiceEntityRepository
         parent::__construct($registre, Film::class);
     }
 
-    // Les films, triés par titre. Si un genre est donné, on ne garde que ce genre.
-    // Les requêtes vivent ici (et pas dans le contrôleur) pour pouvoir les réutiliser.
-    public function lister(?string $genre = null): array
+    // Les films, filtrés si on le demande : par genre et/ou par morceau de titre.
+    public function lister(?string $genre = null, ?string $recherche = null): array
     {
-        $requete = $this->createQueryBuilder('film')->orderBy('film.titre', 'ASC');
+        $requete = $this->createQueryBuilder('film')->orderBy('film.id', 'ASC');
 
-        if ($genre !== null && $genre !== '') {
-            // setParameter : la valeur est envoyée à part de la requête SQL,
-            // ce qui empêche les injections SQL.
+        if ($genre) {
             $requete->andWhere('film.genre = :genre')->setParameter('genre', $genre);
+        }
+
+        if ($recherche !== null && $recherche !== '') {
+            // LIKE avec % autour : "amb" trouve "Nuit d'Ambre". addcslashes neutralise les % et _
+            // tapés par la personne, sinon ils agiraient comme des jokers.
+            $requete
+                ->andWhere('film.titre LIKE :recherche')
+                ->setParameter('recherche', '%' . addcslashes($recherche, '%_\\') . '%');
         }
 
         return $requete->getQuery()->getResult();

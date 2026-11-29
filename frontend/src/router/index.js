@@ -36,6 +36,7 @@ const routeur = createRouter({
       component: () => import("@/pages/PageProfil.vue"),
       meta: { exigeConnexion: true },
     },
+    { path: "/recherche", name: "recherche", component: () => import("@/pages/PageRecherche.vue") },
   ],
 });
 

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import BarreRecherche from "@/components/BarreRecherche.vue";
 import { useUtilisateurStore } from "@/stores/utilisateur";
 
 const utilisateurStore = useUtilisateurStore();
@@ -72,7 +73,7 @@ async function deconnecter() {
 </script>
 
 <template>
-  <!-- relative z-40 : l'en-tête passe au-dessus du contenu de la page, donc le menu aussi -->
+  <!-- relative z-40 : l'en-tête passe au-dessus du contenu de la page, donc ses menus aussi -->
   <header class="relative z-40 border-b border-orange bg-barre">
     <div class="mx-auto flex min-h-20 max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6">
       <RouterLink :to="{ name: 'accueil' }" aria-label="Cinemax, retour à l'accueil" class="flex items-center gap-2.5">
@@ -96,6 +97,9 @@ async function deconnecter() {
           {{ lien.texte }}
         </RouterLink>
       </nav>
+
+      <!-- La recherche de films : elle prend la place disponible entre la navigation et le compte -->
+      <BarreRecherche class="w-full max-w-xs flex-1" />
 
       <div class="flex flex-wrap items-center gap-3">
         <!-- La cloche de notifications viendra ici (étape 8) -->

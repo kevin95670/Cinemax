@@ -3,18 +3,29 @@ import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { listerFilms } from "@/api/films";
 import { listerSeancesDuFilm } from "@/api/seances";
+import { listerCinemasProches } from "@/api/position";
 import { reserver } from "@/api/reservations";
+import { usePositionStore } from "@/stores/position";
 import { useUtilisateurStore } from "@/stores/utilisateur";
+import ChoixPosition from "@/components/ChoixPosition.vue";
 
 const route = useRoute();
 const routeur = useRouter();
 const utilisateurStore = useUtilisateurStore();
+const positionStore = usePositionStore();
+
+const RAYONS = [10, 25, 50, 100];
 
 const film = ref(null);
 const tousLesFilms = ref([]);
 const seances = ref([]);
 const chargement = ref(true);
 const jourChoisi = ref(null);
+
+// Proximité : le rayon choisi (10, 25, 50, 100 ou "tous") et les cinémas proches renvoyés par l'API.
+// cinemasProches vaut null tant qu'on n'a pas de position : alors on ne filtre rien.
+const rayon = ref(25);
+const cinemasProches = ref(null);
 
 // La séance sur laquelle on réserve, le nombre de places, le résultat
 const seanceChoisie = ref(null);
@@ -23,27 +34,56 @@ const messageErreur = ref("");
 const reservationFaite = ref(null);
 const envoiEnCours = ref(false);
 
-// Les séances groupées par jour : { "2026-11-29": [séance, …], … }
-// slice(0, 10) garde "AAAA-MM-JJ" de "2026-11-29T14:00:00+01:00"
+// id du cinéma → distance en km (seulement pour les cinémas renvoyés par l'API)
+const distances = computed(() => new Map((cinemasProches.value ?? []).map((cinema) => [cinema.id, cinema.distance_km])));
+
+// Les séances montrées : toutes, ou seulement celles des cinémas dans le rayon choisi
+const seancesAffichees = computed(() => {
+  if (cinemasProches.value === null || rayon.value === "tous") return seances.value;
+  return seances.value.filter((seance) => distances.value.has(seance.cinema.id));
+});
+
+// Séances groupées par jour : { "2026-11-29": [séance, …], … }
+// Dans un jour : du cinéma le plus proche au plus loin (s'il y a une position), puis par heure.
 const seancesParJour = computed(() => {
   const groupes = {};
-  for (const seance of seances.value) {
+  for (const seance of seancesAffichees.value) {
     const jour = seance.date_heure.slice(0, 10);
     (groupes[jour] ??= []).push(seance);
+  }
+  for (const liste of Object.values(groupes)) {
+    liste.sort(
+      (a, b) =>
+        (distances.value.get(a.cinema.id) ?? Infinity) - (distances.value.get(b.cinema.id) ?? Infinity) ||
+        new Date(a.date_heure) - new Date(b.date_heure),
+    );
   }
   return groupes;
 });
 
 const jours = computed(() => Object.keys(seancesParJour.value).sort());
-const seancesDuJour = computed(() => seancesParJour.value[jourChoisi.value] ?? []);
+// Le jour affiché : celui choisi s'il existe encore (le filtre de rayon peut le faire disparaître), sinon le premier
+const jourActif = computed(() => (jours.value.includes(jourChoisi.value) ? jourChoisi.value : (jours.value[0] ?? null)));
+const seancesDuJour = computed(() => seancesParJour.value[jourActif.value] ?? []);
+
 const estSpectateur = computed(() => utilisateurStore.utilisateur?.role === "spectateur");
 const maximumPlaces = computed(() => Math.min(6, seanceChoisie.value?.places_restantes ?? 1));
 
-// Les cinémas qui jouent ce film : on retire les doublons grâce à l'id
+// Les cinémas qui jouent le film (dans le rayon), du plus proche au plus loin
 const cinemas = computed(() => {
   const parId = new Map();
-  for (const seance of seances.value) parId.set(seance.cinema.id, seance.cinema);
-  return [...parId.values()];
+  for (const seance of seancesAffichees.value) parId.set(seance.cinema.id, seance.cinema);
+  return [...parId.values()].sort((a, b) => (distances.value.get(a.id) ?? Infinity) - (distances.value.get(b.id) ?? Infinity));
+});
+
+// Le cinéma le plus proche qui joue le film, avec sa prochaine séance
+const plusProche = computed(() => {
+  if (cinemasProches.value === null) return null;
+  const premier = cinemas.value.find((cinema) => distances.value.has(cinema.id));
+  if (!premier) return null;
+
+  const dates = seancesAffichees.value.filter((s) => s.cinema.id === premier.id).map((s) => new Date(s.date_heure));
+  return { cinema: premier, distance: distances.value.get(premier.id), prochaineSeance: new Date(Math.min(...dates)) };
 });
 
 // Films similaires : même genre, sans le film actuel. S'il n'y en a pas (genre unique),
@@ -62,8 +102,16 @@ function formaterHeure(dateHeure) {
   return new Date(dateHeure).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 }
 
+function formaterDateEtHeure(date) {
+  return date.toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+}
+
 function formaterDateSortie(date) {
   return new Date(date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function formaterDistance(km) {
+  return km.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " km";
 }
 
 async function charger() {
@@ -74,22 +122,42 @@ async function charger() {
   tousLesFilms.value = await listerFilms();
   film.value = tousLesFilms.value.find((f) => f.id === id) ?? null;
 
-  // Film inconnu : on n'appelle pas l'API des séances (elle répondrait 404), la page affiche « Film introuvable »
-  if (film.value) {
-    seances.value = await listerSeancesDuFilm(id);
-    jourChoisi.value = jours.value[0] ?? null;
-  }
+  // Film inconnu : on n'appelle pas l'API des séances (elle répondrait 404)
+  if (film.value) seances.value = await listerSeancesDuFilm(id);
   chargement.value = false;
 }
 
-// immediate : charge dès l'ouverture de la page. Et surtout, recharge quand on clique sur un
-// film similaire : la page reste la même, seul l'id dans l'adresse change.
+// immediate : charge dès l'ouverture de la page. Et recharge quand on clique sur un film similaire :
+// la page reste la même, seul l'id dans l'adresse change.
 watch(() => route.params.id, charger, { immediate: true });
 
+// Dès qu'on a une position (ou qu'elle change) ou que le rayon change, on redemande les cinémas proches.
+// "tous" : on demande quand même 100 km pour avoir les distances, mais on ne filtre pas.
+async function chargerProximite() {
+  const position = positionStore.position;
+  if (!position) {
+    cinemasProches.value = null;
+    return;
+  }
+  try {
+    cinemasProches.value = await listerCinemasProches(position.latitude, position.longitude, rayon.value === "tous" ? 100 : rayon.value);
+  } catch {
+    cinemasProches.value = null;
+  }
+}
+watch([() => positionStore.position, rayon], chargerProximite, { immediate: true });
+
+const messageAucuneSeance = computed(() => {
+  if (cinemasProches.value !== null && seances.value.length > 0 && rayon.value !== "tous") {
+    return `Aucun cinéma à moins de ${rayon.value} km ne joue ce film. Essayez un rayon plus grand.`;
+  }
+  return "Aucune séance à venir pour ce film.";
+});
+
 function choisirSeance(seance) {
-  // Pas connecté : on envoie vers la connexion
+  // Pas connecté : on envoie vers la connexion, en retenant la page du film pour y revenir ensuite
   if (!utilisateurStore.utilisateur) {
-    routeur.push({ name: "connexion" });
+    routeur.push({ name: "connexion", query: { retour: route.fullPath } });
     return;
   }
   seanceChoisie.value = seance;
@@ -158,6 +226,7 @@ async function confirmer() {
                   class="block rounded-full bg-surface px-4 py-1.5 text-sm hover:text-orange"
                 >
                   {{ cinema.nom }} · {{ cinema.ville }}
+                  <span v-if="distances.has(cinema.id)" class="text-texte-secondaire">· {{ formaterDistance(distances.get(cinema.id)) }}</span>
                 </RouterLink>
               </li>
             </ul>
@@ -168,7 +237,40 @@ async function confirmer() {
       <!-- Séances -->
       <h2 class="mt-12 mb-4 text-3xl font-extrabold">Séances</h2>
 
-      <p v-if="jours.length === 0" class="text-texte-secondaire">Aucune séance à venir pour ce film.</p>
+      <!-- Près de chez vous -->
+      <div class="mb-6 rounded-lg bg-surface p-4">
+        <template v-if="!positionStore.position">
+          <p class="font-bold">Où voir ce film près de chez vous ?</p>
+          <p class="mt-1 mb-3 text-sm text-texte-secondaire">
+            Donnez votre position ou votre ville pour classer les cinémas du plus proche au plus loin. Elle ne sert qu'à calculer les distances.
+          </p>
+          <ChoixPosition />
+        </template>
+
+        <template v-else>
+          <div class="mb-4 flex flex-wrap items-center gap-3">
+            <label for="rayon" class="text-sm text-texte-secondaire">
+              Autour de {{ positionStore.nomDuLieu ?? "vous" }}, dans un rayon de
+            </label>
+            <select id="rayon" v-model="rayon" class="rounded-md bg-fond p-2">
+              <option v-for="valeur in RAYONS" :key="valeur" :value="valeur">{{ valeur }} km</option>
+              <option value="tous">Tous les cinémas</option>
+            </select>
+          </div>
+
+          <ChoixPosition dejaLocalise />
+
+          <p v-if="plusProche" class="mt-4">
+            Le plus proche :
+            <RouterLink :to="{ name: 'cinema', params: { id: plusProche.cinema.id } }" class="font-bold text-orange hover:underline">
+              {{ plusProche.cinema.nom }}
+            </RouterLink>
+            à {{ formaterDistance(plusProche.distance) }}. Prochaine séance : {{ formaterDateEtHeure(plusProche.prochaineSeance) }}.
+          </p>
+        </template>
+      </div>
+
+      <p v-if="jours.length === 0" class="text-texte-secondaire">{{ messageAucuneSeance }}</p>
 
       <template v-else>
         <div class="mb-4 flex flex-wrap gap-2">
@@ -177,7 +279,7 @@ async function confirmer() {
             :key="jour"
             type="button"
             class="rounded-full px-4 py-1.5 text-sm"
-            :class="jour === jourChoisi ? 'bg-orange font-bold text-texte-sur-orange' : 'bg-surface'"
+            :class="jour === jourActif ? 'bg-orange font-bold text-texte-sur-orange' : 'bg-surface'"
             @click="jourChoisi = jour"
           >
             {{ formaterJour(jour) }}
@@ -188,7 +290,10 @@ async function confirmer() {
           <li v-for="seance in seancesDuJour" :key="seance.id" class="flex items-center justify-between rounded-lg bg-surface p-4">
             <div>
               <p class="font-bold">{{ formaterHeure(seance.date_heure) }} · {{ seance.version }}</p>
-              <p class="text-sm text-texte-secondaire">{{ seance.cinema.nom }} — {{ seance.cinema.ville }} · {{ seance.salle }}</p>
+              <p class="text-sm text-texte-secondaire">
+                {{ seance.cinema.nom }} — {{ seance.cinema.ville }} · {{ seance.salle }}
+                <span v-if="distances.has(seance.cinema.id)">· à {{ formaterDistance(distances.get(seance.cinema.id)) }}</span>
+              </p>
             </div>
 
             <div class="text-right">
