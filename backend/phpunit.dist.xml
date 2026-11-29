@@ -16,6 +16,7 @@
         <server name="APP_ENV" value="test" force="true" />
         <env name="APP_ENV" value="test" force="true" />
         <server name="SHELL_VERBOSITY" value="-1" />
+        <env name="MAILER_DSN" value="null://null" force="true" />
     </php>
 
     <testsuites>

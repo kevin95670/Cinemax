@@ -16,6 +16,8 @@ use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
+use App\Service\Notificateur;
+use App\Entity\Notification;
 
 class ReservationController extends AbstractController
 {
@@ -118,6 +120,7 @@ class ReservationController extends AbstractController
         Reservation $reservation,
         #[CurrentUser] Utilisateur $utilisateur,
         EntityManagerInterface $gestionnaire,
+        Notificateur $notificateur,
     ): JsonResponse {
         $this->denyAccessUnlessGranted(ReservationVoter::ANNULER, $reservation);
 
@@ -147,8 +150,25 @@ class ReservationController extends AbstractController
             $gestionnaire->flush();
         });
 
-        // Plus tard (étape des notifications) : prévenir le spectateur si c'est le gérant qui annule,
-        // et les personnes qui attendent une place sur cette séance.
+        // C'est le cinéma qui annule : on prévient le spectateur (après la transaction, pour ne pas
+        // la rallonger avec l'envoi d'un e-mail). Si c'est le spectateur lui-même, inutile de le prévenir.
+        if ($est_le_gerant) {
+            $notificateur->notifier(
+                $reservation->utilisateur,
+                Notification::TYPE_RESERVATION_ANNULEE,
+                'réservation annulée par le cinéma',
+                sprintf(
+                    'Le cinéma %s a annulé votre réservation %s pour « %s » le %s.',
+                    $seance->cinema->nom,
+                    $reservation->code,
+                    $seance->film->titre,
+                    $seance->date_heure->format('d/m/Y \à H:i'),
+                ),
+                '/mes-reservations',
+            );
+        }
+
+        // Partie C : prévenir aussi les personnes qui attendent une place sur cette séance.
 
         return $this->json($reservation, 200, [], ['groups' => ['lecture']]);
     }

@@ -1,11 +1,13 @@
 <script setup>
 import { reactive, ref } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import ChampFormulaire from "@/components/ChampFormulaire.vue";
+import { adresseDeRetour } from "@/outils/adresseRetour";
 import { useUtilisateurStore } from "@/stores/utilisateur";
 
 const utilisateurStore = useUtilisateurStore();
 const routeur = useRouter();
+const route = useRoute();
 
 const formulaire = reactive({ nom: "", email: "", mot_de_passe: "", mot_de_passe_confirmation: "", role: "spectateur" });
 const erreurs = ref({});
@@ -22,7 +24,11 @@ async function soumettre() {
 
   try {
     await utilisateurStore.sInscrire({ ...formulaire });
-    routeur.push({ name: "accueil" });   // plus tard : un gérant arrivera sur la création de son cinéma
+
+    // Où aller ensuite : la page d'origine s'il y en a une ; sinon un gérant arrive sur « Mes cinémas »
+    // (où il crée son premier cinéma) et un spectateur sur l'accueil.
+    const parDefaut = formulaire.role === "gerant" ? { name: "espace-gerant" } : { name: "accueil" };
+    routeur.push(adresseDeRetour(route, parDefaut));
   } catch (erreurCapturee) {
     // L'API renvoie les erreurs champ par champ ({ email: ["..."] }) ; sinon un message général
     const aDesErreursParChamp = Object.keys(erreurCapturee.erreurs ?? {}).length > 0;
@@ -67,7 +73,7 @@ async function soumettre() {
 
     <p class="mt-6 text-center text-texte-secondaire">
       Déjà un compte ?
-      <RouterLink :to="{ name: 'connexion' }" class="font-bold text-orange hover:underline">Se connecter</RouterLink>
+      <RouterLink :to="{ name: 'connexion', query: { retour: route.query.retour } }" class="font-bold text-orange hover:underline">Se connecter</RouterLink>
     </p>
   </div>
 </template>

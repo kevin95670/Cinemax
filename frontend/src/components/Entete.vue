@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import BarreRecherche from "@/components/BarreRecherche.vue";
 import { useUtilisateurStore } from "@/stores/utilisateur";
+import Cloche from "@/components/Cloche.vue";
 
 const utilisateurStore = useUtilisateurStore();
 const routeur = useRouter();
@@ -102,7 +103,7 @@ async function deconnecter() {
       <BarreRecherche class="w-full max-w-xs flex-1" />
 
       <div class="flex flex-wrap items-center gap-3">
-        <!-- La cloche de notifications viendra ici (étape 8) -->
+        <Cloche v-if="utilisateurStore.utilisateur" />
 
         <!-- Connecté : l'avatar avec les initiales, qui ouvre le menu -->
         <div v-if="utilisateurStore.utilisateur" ref="conteneurMenu" class="relative">

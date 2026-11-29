@@ -34,13 +34,20 @@ const messageErreur = ref("");
 const reservationFaite = ref(null);
 const envoiEnCours = ref(false);
 
+// Message affiché au-dessus des séances quand une réservation est impossible pour ce compte
+const avertissement = ref("");
+
 // id du cinéma → distance en km (seulement pour les cinémas renvoyés par l'API)
 const distances = computed(() => new Map((cinemasProches.value ?? []).map((cinema) => [cinema.id, cinema.distance_km])));
 
-// Les séances montrées : toutes, ou seulement celles des cinémas dans le rayon choisi
+// Les séances montrées : celles qui n'ont pas commencé, et (avec une position) seulement celles
+// des cinémas dans le rayon choisi.
 const seancesAffichees = computed(() => {
-  if (cinemasProches.value === null || rayon.value === "tous") return seances.value;
-  return seances.value.filter((seance) => distances.value.has(seance.cinema.id));
+  // On cache les séances déjà commencées : la page peut être restée ouverte longtemps
+  const aVenir = seances.value.filter((seance) => new Date(seance.date_heure) > new Date());
+
+  if (cinemasProches.value === null || rayon.value === "tous") return aVenir;
+  return aVenir.filter((seance) => distances.value.has(seance.cinema.id));
 });
 
 // Séances groupées par jour : { "2026-11-29": [séance, …], … }
@@ -117,6 +124,7 @@ function formaterDistance(km) {
 async function charger() {
   chargement.value = true;
   seanceChoisie.value = null;
+  avertissement.value = "";
   const id = Number(route.params.id);
   // Pas d'endpoint « un seul film » : on prend la liste et on cherche (peu de films, c'est léger)
   tousLesFilms.value = await listerFilms();
@@ -155,11 +163,20 @@ const messageAucuneSeance = computed(() => {
 });
 
 function choisirSeance(seance) {
+  avertissement.value = "";
+
   // Pas connecté : on envoie vers la connexion, en retenant la page du film pour y revenir ensuite
   if (!utilisateurStore.utilisateur) {
     routeur.push({ name: "connexion", query: { retour: route.fullPath } });
     return;
   }
+
+  // Connecté mais pas spectateur (un gérant) : il ne peut pas réserver
+  if (!estSpectateur.value) {
+    avertissement.value = "Seuls les comptes spectateur peuvent réserver des places. Connectez-vous avec un compte spectateur.";
+    return;
+  }
+
   seanceChoisie.value = seance;
   nombrePlaces.value = 1;
   messageErreur.value = "";
@@ -286,74 +303,82 @@ async function confirmer() {
           </button>
         </div>
 
+        <p v-if="avertissement" class="mb-3 rounded-lg bg-barre p-3 text-sm text-orange">{{ avertissement }}</p>
+
         <ul class="grid gap-3">
-          <li v-for="seance in seancesDuJour" :key="seance.id" class="flex items-center justify-between rounded-lg bg-surface p-4">
-            <div>
-              <p class="font-bold">{{ formaterHeure(seance.date_heure) }} · {{ seance.version }}</p>
-              <p class="text-sm text-texte-secondaire">
-                {{ seance.cinema.nom }} — {{ seance.cinema.ville }} · {{ seance.salle }}
-                <span v-if="distances.has(seance.cinema.id)">· à {{ formaterDistance(distances.get(seance.cinema.id)) }}</span>
-              </p>
+          <li v-for="seance in seancesDuJour" :key="seance.id" class="overflow-hidden rounded-lg bg-surface">
+            <div class="flex items-center justify-between p-4">
+              <div>
+                <p class="font-bold">{{ formaterHeure(seance.date_heure) }} · {{ seance.version }}</p>
+                <p class="text-sm text-texte-secondaire">
+                  {{ seance.cinema.nom }} — {{ seance.cinema.ville }} · {{ seance.salle }}
+                  <span v-if="distances.has(seance.cinema.id)">· à {{ formaterDistance(distances.get(seance.cinema.id)) }}</span>
+                </p>
+              </div>
+
+              <div class="text-right">
+                <p class="mb-1 text-sm" :class="seance.places_restantes === 0 ? 'text-orange-fonce' : 'text-texte-secondaire'">
+                  {{ seance.places_restantes === 0 ? "Complet" : seance.places_restantes + " places" }}
+                </p>
+                <!-- Le bouton disparaît tant que le panneau de CETTE séance est ouvert -->
+                <button
+                  v-if="seance.places_restantes > 0 && seanceChoisie?.id !== seance.id"
+                  type="button"
+                  class="rounded-md bg-orange px-4 py-1.5 text-sm font-extrabold text-texte-sur-orange"
+                  @click="choisirSeance(seance)"
+                >
+                  Réserver
+                </button>
+              </div>
             </div>
 
-            <div class="text-right">
-              <p class="mb-1 text-sm" :class="seance.places_restantes === 0 ? 'text-orange-fonce' : 'text-texte-secondaire'">
-                {{ seance.places_restantes === 0 ? "Complet" : seance.places_restantes + " places" }}
-              </p>
-              <button
-                v-if="seance.places_restantes > 0 && (!utilisateurStore.utilisateur || estSpectateur)"
-                type="button"
-                class="rounded-md bg-orange px-4 py-1.5 text-sm font-extrabold text-texte-sur-orange"
-                @click="choisirSeance(seance)"
-              >
-                Réserver
-              </button>
+            <!-- Le panneau de réservation s'ouvre juste sous la séance choisie -->
+            <div v-if="seanceChoisie?.id === seance.id" class="border-t border-orange bg-barre p-5">
+              <template v-if="reservationFaite">
+                <h3 class="text-lg font-bold">Réservation confirmée</h3>
+                <p class="mt-2">Votre code :</p>
+                <p class="my-2 text-3xl font-extrabold tracking-widest text-orange">{{ reservationFaite.code }}</p>
+                <p class="text-sm text-texte-secondaire">
+                  {{ reservationFaite.nombre_places }} place(s) à régler à l'accueil du cinéma. Annulation possible jusqu'à 1 h avant la séance.
+                </p>
+                <div class="mt-4 flex flex-wrap items-center gap-4">
+                  <RouterLink :to="{ name: 'mes-reservations' }" class="text-orange underline">Voir mes réservations</RouterLink>
+                  <button type="button" class="rounded-md bg-surface px-5 py-2" @click="seanceChoisie = null">Fermer</button>
+                </div>
+              </template>
+
+              <template v-else>
+                <h3 class="text-lg font-bold">Réserver pour {{ formaterHeure(seance.date_heure) }} · {{ seance.cinema.nom }}</h3>
+
+                <label class="mt-4 block text-sm text-texte-secondaire" for="nombre_places">Nombre de places (6 maximum)</label>
+                <input
+                  id="nombre_places"
+                  v-model.number="nombrePlaces"
+                  type="number"
+                  min="1"
+                  :max="maximumPlaces"
+                  class="mt-1 w-24 rounded-md bg-fond p-2"
+                />
+
+                <p class="mt-3 text-sm text-texte-secondaire">Le paiement se fait à l'accueil du cinéma.</p>
+                <p v-if="messageErreur" class="mt-3 text-sm text-orange">{{ messageErreur }}</p>
+
+                <div class="mt-4 flex gap-3">
+                  <button
+                    type="button"
+                    class="rounded-md bg-orange px-5 py-2 font-extrabold text-texte-sur-orange disabled:opacity-50"
+                    :disabled="envoiEnCours"
+                    @click="confirmer"
+                  >
+                    Confirmer la réservation
+                  </button>
+                  <button type="button" class="rounded-md bg-surface px-5 py-2" @click="seanceChoisie = null">Annuler</button>
+                </div>
+              </template>
             </div>
           </li>
         </ul>
       </template>
-
-      <!-- Le panneau de réservation -->
-      <section v-if="seanceChoisie" class="mt-8 rounded-lg bg-barre p-5">
-        <template v-if="reservationFaite">
-          <h3 class="text-lg font-bold">Réservation confirmée</h3>
-          <p class="mt-2">Votre code :</p>
-          <p class="my-2 text-3xl font-extrabold tracking-widest text-orange">{{ reservationFaite.code }}</p>
-          <p class="text-sm text-texte-secondaire">
-            {{ reservationFaite.nombre_places }} place(s) à régler à l'accueil du cinéma. Annulation possible jusqu'à 1 h avant la séance.
-          </p>
-          <RouterLink :to="{ name: 'mes-reservations' }" class="mt-3 inline-block text-orange underline">Voir mes réservations</RouterLink>
-        </template>
-
-        <template v-else>
-          <h3 class="text-lg font-bold">{{ seanceChoisie.cinema.nom }} · {{ formaterHeure(seanceChoisie.date_heure) }}</h3>
-
-          <label class="mt-4 block text-sm text-texte-secondaire" for="nombre_places">Nombre de places (6 maximum)</label>
-          <input
-            id="nombre_places"
-            v-model.number="nombrePlaces"
-            type="number"
-            min="1"
-            :max="maximumPlaces"
-            class="mt-1 w-24 rounded-md bg-fond p-2"
-          />
-
-          <p class="mt-3 text-sm text-texte-secondaire">Le paiement se fait à l'accueil du cinéma.</p>
-          <p v-if="messageErreur" class="mt-3 text-sm text-orange">{{ messageErreur }}</p>
-
-          <div class="mt-4 flex gap-3">
-            <button
-              type="button"
-              class="rounded-md bg-orange px-5 py-2 font-extrabold text-texte-sur-orange disabled:opacity-50"
-              :disabled="envoiEnCours"
-              @click="confirmer"
-            >
-              Confirmer la réservation
-            </button>
-            <button type="button" class="rounded-md bg-surface px-5 py-2" @click="seanceChoisie = null">Annuler</button>
-          </div>
-        </template>
-      </section>
 
       <!-- Films similaires -->
       <section v-if="filmsSimilaires.length" class="mt-14">

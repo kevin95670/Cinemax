@@ -1,11 +1,13 @@
 <script setup>
 import { reactive, ref } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import ChampFormulaire from "@/components/ChampFormulaire.vue";
+import { adresseDeRetour } from "@/outils/adresseRetour";
 import { useUtilisateurStore } from "@/stores/utilisateur";
 
 const utilisateurStore = useUtilisateurStore();
 const routeur = useRouter();
+const route = useRoute();
 
 // reactive : comme ref, mais pour un objet entier ; on écrit formulaire.email (sans .value)
 const formulaire = reactive({ email: "", mot_de_passe: "" });
@@ -18,7 +20,8 @@ async function soumettre() {
 
   try {
     await utilisateurStore.seConnecter({ email: formulaire.email, mot_de_passe: formulaire.mot_de_passe });
-    routeur.push({ name: "accueil" });
+    // Retour à la page d'où l'on vient (ex. le film qu'on voulait réserver), sinon l'accueil
+    routeur.push(adresseDeRetour(route, { name: "accueil" }));
   } catch (erreurCapturee) {
     // L'API répond 401 si l'e-mail ou le mot de passe est faux
     const message = erreurCapturee.statut === 401 ? "E-mail ou mot de passe incorrect." : erreurCapturee.message;
@@ -48,7 +51,8 @@ async function soumettre() {
 
     <p class="mt-6 text-center text-texte-secondaire">
       Pas encore de compte ?
-      <RouterLink :to="{ name: 'inscription' }" class="font-bold text-orange hover:underline">Créer un compte</RouterLink>
+      <!-- On transmet le "retour" à l'inscription : s'il n'y en a pas (undefined), il n'apparaît pas dans l'adresse -->
+      <RouterLink :to="{ name: 'inscription', query: { retour: route.query.retour } }" class="font-bold text-orange hover:underline">Créer un compte</RouterLink>
     </p>
   </div>
 </template>
