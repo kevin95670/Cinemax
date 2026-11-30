@@ -22,6 +22,7 @@ const tousLesLiensDuMenu = [
   { texte: "Mon profil", route: "profil" },
   { texte: "Mes réservations", route: "mes-reservations", reserve: "spectateur" },
   { texte: "Mes cinémas", route: "espace-gerant", reserve: "gerant" },
+  { texte: "Mes films", route: "mes-films", reserve: "gerant" },
 ];
 
 // computed : se recalcule tout seul quand la personne se connecte ou se déconnecte

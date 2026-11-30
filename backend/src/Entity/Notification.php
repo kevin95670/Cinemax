@@ -14,6 +14,9 @@ class Notification
 {
     // Les types de notification (d'autres s'ajouteront aux parties suivantes)
     public const TYPE_RESERVATION_ANNULEE = 'reservation_annulee';
+    public const TYPE_FILM_PROGRAMME = 'film_programme';
+    public const TYPE_PLACE_LIBEREE = 'place_liberee';
+    public const TYPE_FILM_RETIRE = 'film_retire';
 
     #[ORM\Id]
     #[ORM\GeneratedValue]

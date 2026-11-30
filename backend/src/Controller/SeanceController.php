@@ -11,6 +11,8 @@ use App\Repository\FilmRepository;
 use App\Repository\SeanceRepository;
 use App\Requete\SeanceRequete;
 use App\Security\Voter\CinemaVoter;
+use App\Service\AlertesFilm;
+use App\Service\RetraitFilm;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -63,6 +65,7 @@ class SeanceController extends AbstractController
         FilmRepository $depot_films,
         CinemaRepository $depot_cinemas,
         EntityManagerInterface $gestionnaire,
+        AlertesFilm $alertes,
     ): JsonResponse {
         $cinema = $depot_cinemas->find($donnees->cinema_id);
         $film = $depot_films->find($donnees->film_id);
@@ -87,6 +90,9 @@ class SeanceController extends AbstractController
 
         $gestionnaire->persist($seance);
         $gestionnaire->flush();
+
+        // Des spectateurs attendent peut-être ce film près de chez eux : on les prévient
+        $alertes->prevenir($film, $cinema);
 
         return $this->json($seance, 201, [], ['groups' => ['lecture']]);
     }
@@ -130,11 +136,20 @@ class SeanceController extends AbstractController
     // #[MapEntity(id: 'film_id')] : Symfony cherche le Film dont l'id est dans {film_id}.
     #[Route('/api/cinemas/{id}/films/{film_id}/retrait', name: 'seances_ne_plus_jouer', requirements: ['id' => '\d+', 'film_id' => '\d+'], methods: ['POST'])]
     #[IsGranted('ROLE_GERANT')]
-    public function ne_plus_jouer(Cinema $cinema, #[MapEntity(id: 'film_id')] Film $film, SeanceRepository $depot_seances): JsonResponse
-    {
+    public function ne_plus_jouer(
+        Cinema $cinema,
+        #[MapEntity(id: 'film_id')] Film $film,
+        SeanceRepository $depot_seances,
+        RetraitFilm $retrait,
+    ): JsonResponse {
         $this->denyAccessUnlessGranted(CinemaVoter::MODIFIER, $cinema);
 
         $nombre = $depot_seances->changer_retrait($cinema, $film, true);
+
+        // Les personnes qui avaient réservé une séance de ce film sont prévenues
+        if ($nombre > 0) {
+            $retrait->prevenir_spectateurs($cinema, $film);
+        }
 
         return $this->json(['seances_modifiees' => $nombre]);
     }
@@ -142,11 +157,20 @@ class SeanceController extends AbstractController
     // DELETE /api/cinemas/2/films/3/retrait : « Reprogrammer ce film »
     #[Route('/api/cinemas/{id}/films/{film_id}/retrait', name: 'seances_reprogrammer', requirements: ['id' => '\d+', 'film_id' => '\d+'], methods: ['DELETE'])]
     #[IsGranted('ROLE_GERANT')]
-    public function reprogrammer(Cinema $cinema, #[MapEntity(id: 'film_id')] Film $film, SeanceRepository $depot_seances): JsonResponse
-    {
+    public function reprogrammer(
+        Cinema $cinema,
+        #[MapEntity(id: 'film_id')] Film $film,
+        SeanceRepository $depot_seances,
+        AlertesFilm $alertes,
+    ): JsonResponse {
         $this->denyAccessUnlessGranted(CinemaVoter::MODIFIER, $cinema);
 
         $nombre = $depot_seances->changer_retrait($cinema, $film, false);
+
+        // Le film est de nouveau à l'affiche : on prévient ceux qui l'attendaient (seulement si des séances ont bougé)
+        if ($nombre > 0) {
+            $alertes->prevenir($film, $cinema);
+        }
 
         return $this->json(['seances_modifiees' => $nombre]);
     }

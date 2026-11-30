@@ -140,11 +140,15 @@ async function annulerUneReservation(reservation) {
       <h1 class="mt-3 text-5xl font-extrabold">{{ cinema.nom }}</h1>
       <p class="mt-2 text-lg text-texte-secondaire">{{ cinema.adresse }}, {{ cinema.ville }} · {{ cinema.nombre_salles }} salles</p>
 
-      <div class="mt-4 flex gap-2">
+      <div class="mt-4 flex flex-wrap gap-2">
         <RouterLink :to="{ name: 'cinema', params: { id: cinema.id } }" class="rounded-md bg-surface px-4 py-1.5 text-sm">Voir la page publique</RouterLink>
         <button type="button" class="rounded-md bg-surface px-4 py-1.5 text-sm" @click="modificationOuverte = !modificationOuverte">
           {{ modificationOuverte ? "Fermer" : "Modifier les informations" }}
         </button>
+        <RouterLink :to="{ name: 'mes-films' }" class="rounded-md bg-surface px-4 py-1.5 text-sm">Mes films</RouterLink>
+        <RouterLink :to="{ name: 'ajouter-film' }" class="rounded-md bg-orange px-4 py-1.5 text-sm font-extrabold text-texte-sur-orange">
+          Ajouter un film
+        </RouterLink>
       </div>
 
       <p v-if="messageErreur" class="mt-4 text-orange">{{ messageErreur }}</p>
@@ -188,6 +192,10 @@ async function annulerUneReservation(reservation) {
             <option v-for="film in films" :key="film.id" :value="film.id">{{ film.titre }}</option>
           </select>
           <p v-if="erreursSeance.film_id" class="mt-1 text-sm text-orange">{{ erreursSeance.film_id[0] }}</p>
+          <p class="mt-1 text-sm text-texte-secondaire">
+            Le film n'est pas dans la liste ?
+            <RouterLink :to="{ name: 'ajouter-film' }" class="text-orange hover:underline">Ajouter un film</RouterLink>
+          </p>
         </div>
 
         <div>

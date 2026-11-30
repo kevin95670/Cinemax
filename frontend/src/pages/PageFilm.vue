@@ -8,6 +8,8 @@ import { reserver } from "@/api/reservations";
 import { usePositionStore } from "@/stores/position";
 import { useUtilisateurStore } from "@/stores/utilisateur";
 import ChoixPosition from "@/components/ChoixPosition.vue";
+import AlerteFilm from "@/components/AlerteFilm.vue";
+import AlertePlace from "@/components/AlertePlace.vue";
 
 const route = useRoute();
 const routeur = useRouter();
@@ -214,6 +216,14 @@ async function confirmer() {
           </span>
           <h1 class="mt-3 text-5xl font-extrabold">{{ film.titre }}</h1>
 
+          <RouterLink
+            v-if="film.cree_par_id && film.cree_par_id === utilisateurStore.utilisateur?.id"
+            :to="{ name: 'modifier-film', params: { id: film.id } }"
+            class="mt-3 inline-block rounded-md bg-surface px-4 py-1.5 text-sm hover:text-orange"
+          >
+            Modifier ce film
+          </RouterLink>
+
           <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-texte-secondaire">
             <dt>Durée</dt>
             <dd class="text-white">{{ film.duree_minutes }} min</dd>
@@ -287,7 +297,11 @@ async function confirmer() {
         </template>
       </div>
 
-      <p v-if="jours.length === 0" class="text-texte-secondaire">{{ messageAucuneSeance }}</p>
+      <!-- Aucune séance (dans le rayon) : on le dit, et on propose d'être prévenu quand le film sortira -->
+      <template v-if="jours.length === 0">
+        <p class="text-texte-secondaire">{{ messageAucuneSeance }}</p>
+        <AlerteFilm :film-id="film.id" :rayon-km="rayon === 'tous' ? 100 : rayon" />
+      </template>
 
       <template v-else>
         <div class="mb-4 flex flex-wrap gap-2">
@@ -329,6 +343,8 @@ async function confirmer() {
                 >
                   Réserver
                 </button>
+                <!-- Séance complète : on propose d'être prévenu si une place se libère -->
+                <AlertePlace v-if="seance.places_restantes === 0" :seance-id="seance.id" />
               </div>
             </div>
 

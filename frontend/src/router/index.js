@@ -32,9 +32,27 @@ const routeur = createRouter({
       meta: { exigeConnexion: true, exigeGerant: true },
     },
     {
+      path: "/espace-gerant/films/nouveau",
+      name: "ajouter-film",
+      component: () => import("@/pages/PageFilmGerant.vue"),
+      meta: { exigeConnexion: true, exigeGerant: true },
+    },
+    {
+      path: "/espace-gerant/films/:id/modifier",
+      name: "modifier-film",
+      component: () => import("@/pages/PageFilmGerant.vue"),
+      meta: { exigeConnexion: true, exigeGerant: true },
+    },
+    {
       path: "/espace-gerant/cinemas/:id",
       name: "gerer-cinema",
       component: () => import("@/pages/PageEspaceGerant.vue"),
+      meta: { exigeConnexion: true, exigeGerant: true },
+    },
+    {
+      path: "/espace-gerant/films",
+      name: "mes-films",
+      component: () => import("@/pages/PageMesFilms.vue"),
       meta: { exigeConnexion: true, exigeGerant: true },
     },
   ],

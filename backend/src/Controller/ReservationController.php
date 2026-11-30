@@ -2,12 +2,15 @@
 
 namespace App\Controller;
 
+use App\Entity\Notification;
 use App\Entity\Reservation;
 use App\Entity\Seance;
 use App\Entity\Utilisateur;
 use App\Repository\ReservationRepository;
 use App\Requete\ReservationRequete;
 use App\Security\Voter\ReservationVoter;
+use App\Service\AlertesPlace;
+use App\Service\Notificateur;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -16,8 +19,6 @@ use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
-use App\Service\Notificateur;
-use App\Entity\Notification;
 
 class ReservationController extends AbstractController
 {
@@ -121,6 +122,7 @@ class ReservationController extends AbstractController
         #[CurrentUser] Utilisateur $utilisateur,
         EntityManagerInterface $gestionnaire,
         Notificateur $notificateur,
+        AlertesPlace $alertes_place,
     ): JsonResponse {
         $this->denyAccessUnlessGranted(ReservationVoter::ANNULER, $reservation);
 
@@ -168,7 +170,8 @@ class ReservationController extends AbstractController
             );
         }
 
-        // Partie C : prévenir aussi les personnes qui attendent une place sur cette séance.
+        // Des places se sont libérées : on prévient les personnes qui attendaient sur cette séance
+        $alertes_place->prevenir($seance);
 
         return $this->json($reservation, 200, [], ['groups' => ['lecture']]);
     }

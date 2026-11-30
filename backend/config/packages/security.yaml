@@ -24,6 +24,9 @@ security:
                 check_path: api_connexion
                 username_path: email
                 password_path: mot_de_passe
+            login_throttling:
+                max_attempts: 5
+                interval: '15 minutes'
 
 # En test, on hache avec un coût minimal : les tests restent rapides
 when@test:

@@ -5,6 +5,8 @@ import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import tailwindcss from '@tailwindcss/vite'
 
+const cibleApi = process.env.CIBLE_API ?? 'http://localhost:8000'
+
 export default defineConfig({
   plugins: [
     vue(),
@@ -17,9 +19,11 @@ export default defineConfig({
     },
   },
   server: {
-    // Le site appelle /api/... et Vite transmet à l'API (pas de CORS)
+    // Le site appelle /api/... et Vite transmet à l'API (pas de CORS).
+    // /uploads : les affiches envoyées par les gérants sont servies par le backend.
     proxy: {
-      '/api': { target: process.env.CIBLE_API ?? 'http://localhost:8000' },
+      '/api': { target: cibleApi },
+      '/uploads': { target: cibleApi },
     },
   },
 })

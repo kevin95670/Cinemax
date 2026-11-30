@@ -6,6 +6,7 @@ use App\Repository\FilmRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\SerializedName;
 
 #[ORM\Entity(repositoryClass: FilmRepository::class)]
 #[ORM\Table(name: 'film')]
@@ -58,4 +59,23 @@ class Film
     #[ORM\Column(length: 255, nullable: true)]
     #[Groups(['lecture'])]
     public ?string $acteurs = null;
+
+    // Lien vers la bande-annonce (affichée sur la fiche film à l'étape 7)
+    #[ORM\Column(length: 255, nullable: true)]
+    #[Groups(['lecture'])]
+    public ?string $bande_annonce_url = null;
+
+    // Le gérant qui a ajouté le film : lui seul peut le modifier. Vide pour les films de démo.
+    // Pas de #[Groups] : on ne montre pas le compte, seulement son id (voir plus bas).
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    public ?Utilisateur $cree_par = null;
+
+    // Sort dans le JSON sous le nom cree_par_id
+    #[Groups(['lecture'])]
+    #[SerializedName('cree_par_id')]
+    public function getCreeParId(): ?int
+    {
+        return $this->cree_par?->id;
+    }
 }
