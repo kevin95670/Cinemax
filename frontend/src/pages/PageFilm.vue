@@ -10,6 +10,7 @@ import { useUtilisateurStore } from "@/stores/utilisateur";
 import ChoixPosition from "@/components/ChoixPosition.vue";
 import AlerteFilm from "@/components/AlerteFilm.vue";
 import AlertePlace from "@/components/AlertePlace.vue";
+import BoutonFavori from "@/components/BoutonFavori.vue";
 
 const route = useRoute();
 const routeur = useRouter();
@@ -215,6 +216,8 @@ async function confirmer() {
             {{ film.genre }}
           </span>
           <h1 class="mt-3 text-5xl font-extrabold">{{ film.titre }}</h1>
+
+          <BoutonFavori :film-id="film.id" class="mt-3" />
 
           <RouterLink
             v-if="film.cree_par_id && film.cree_par_id === utilisateurStore.utilisateur?.id"

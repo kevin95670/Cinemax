@@ -22,8 +22,9 @@ class Reservation
     public ?int $id = null;
 
     // Pas de #[Groups] : la réservation ne montre pas l'utilisateur dans le JSON.
+    // Si le compte est supprimé, la réservation reste (statistiques du gérant) mais devient anonyme.
     #[ORM\ManyToOne]
-    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     public ?Utilisateur $utilisateur = null;
 
     #[ORM\ManyToOne]
@@ -44,6 +45,15 @@ class Reservation
     #[ORM\Column]
     #[Groups(['lecture'])]
     public bool $est_annulee = false;
+
+    // Pointage à l'accueil : le gérant a vu la personne et son code.
+    #[ORM\Column(options: ['default' => false])]
+    #[Groups(['lecture'])]
+    public bool $est_venue = false;
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    #[Groups(['lecture'])]
+    public ?\DateTimeImmutable $venue_le = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     #[Groups(['lecture'])]

@@ -12,6 +12,8 @@ import {
   retirerFilm,
 } from "@/api/gerant";
 import FormulaireCinema from "@/components/FormulaireCinema.vue";
+import FormulaireSerie from "@/components/FormulaireSerie.vue";
+import SeanceModifiable from "@/components/SeanceModifiable.vue";
 
 const route = useRoute();
 
@@ -173,11 +175,13 @@ async function annulerUneReservation(reservation) {
             </button>
           </div>
 
-          <ul class="mt-3 grid gap-1 text-sm">
-            <li v-for="seance in ligne.seances" :key="seance.id" class="flex justify-between text-texte-secondaire">
-              <span>{{ formaterDateHeure(seance.date_heure) }} · {{ seance.salle }} · {{ seance.version }}</span>
-              <span>{{ seance.places_reservees }} / {{ seance.nombre_places }} réservées</span>
-            </li>
+          <ul class="mt-3 grid gap-2">
+            <SeanceModifiable
+              v-for="seance in ligne.seances"
+              :key="seance.id"
+              :seance="seance"
+              @modifiee="chargerSeancesEtReservations"
+            />
           </ul>
         </li>
       </ul>
@@ -231,6 +235,13 @@ async function annulerUneReservation(reservation) {
         </div>
       </form>
 
+      <!-- Programmer en série -->
+      <h2 class="mt-12 mb-1 text-3xl font-extrabold">Programmer en série</h2>
+      <p class="mb-4 text-texte-secondaire">
+        Un film, une salle, une heure, certains jours de la semaine entre deux dates : toutes les séances sont créées d'un coup.
+      </p>
+      <FormulaireSerie :cinema-id="cinema.id" :films="films" @creee="chargerSeancesEtReservations" />
+
       <!-- Réservations -->
       <h2 class="mt-12 mb-4 text-3xl font-extrabold">Réservations à venir</h2>
       <p v-if="reservations.length === 0" class="text-texte-secondaire">Aucune réservation pour le moment.</p>
@@ -241,6 +252,7 @@ async function annulerUneReservation(reservation) {
             <p class="font-bold">
               {{ reservation.seance.film }} · {{ formaterDateHeure(reservation.seance.date_heure) }}
               <span v-if="reservation.est_annulee" class="ml-2 text-sm font-normal text-orange">annulée</span>
+              <span v-if="reservation.est_venue" class="ml-2 text-sm font-normal text-orange">venue</span>
             </p>
             <p class="text-sm text-texte-secondaire">
               {{ reservation.spectateur }} · {{ reservation.nombre_places }} place(s) ·

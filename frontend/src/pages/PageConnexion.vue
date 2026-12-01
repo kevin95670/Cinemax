@@ -42,6 +42,7 @@ async function soumettre() {
 
       <ChampFormulaire id="connexion-email" v-model="formulaire.email" libelle="E-mail" type="email" :erreurs="erreurs.email" />
       <ChampFormulaire id="connexion-mot-de-passe" v-model="formulaire.mot_de_passe" libelle="Mot de passe" type="password" :erreurs="erreurs.mot_de_passe" />
+      <RouterLink :to="{ name: 'mot-de-passe-oublie' }" class="mt-2 inline-block text-sm text-texte-secondaire hover:text-orange">Mot de passe oublié ?</RouterLink>
 
       <button type="submit" :disabled="envoiEnCours"
         class="mt-8 min-h-12 w-full rounded-lg bg-orange font-extrabold text-texte-sur-orange disabled:opacity-50">

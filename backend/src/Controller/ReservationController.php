@@ -22,6 +22,9 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 class ReservationController extends AbstractController
 {
+    // Le pointage s'ouvre 2 heures avant la séance
+    private const POINTAGE_HEURES_AVANT = 2;
+
     // POST /api/seances/15/reservations : un spectateur réserve des places
     #[Route('/api/seances/{id}/reservations', name: 'reservations_reserver', requirements: ['id' => '\d+'], methods: ['POST'])]
     #[IsGranted('ROLE_SPECTATEUR')]
@@ -93,25 +96,71 @@ class ReservationController extends AbstractController
     #[IsGranted('ROLE_GERANT')]
     public function lister_pour_gerant(#[CurrentUser] Utilisateur $gerant, ReservationRepository $depot_reservations): JsonResponse
     {
-        $reservations = array_map(fn (Reservation $reservation) => [
-            'id' => $reservation->id,
-            'code' => $reservation->code,
-            'nombre_places' => $reservation->nombre_places,
-            'est_annulee' => $reservation->est_annulee,
-            'spectateur' => $reservation->utilisateur->nom,
-            'seance' => [
-                'id' => $reservation->seance->id,
-                'cinema_id' => $reservation->seance->cinema->id,
-                'film' => $reservation->seance->film->titre,
-                'salle' => $reservation->seance->salle,
-                'version' => $reservation->seance->version,
-                'date_heure' => $reservation->seance->date_heure->format(\DATE_ATOM),
-                'nombre_places' => $reservation->seance->nombre_places,
-                'places_reservees' => $reservation->seance->places_reservees,
-            ],
-        ], $depot_reservations->lister_a_venir_du_gerant($gerant));
+        $reservations = array_map(
+            fn (Reservation $reservation) => $this->decrire_pour_gerant($reservation),
+            $depot_reservations->lister_a_venir_du_gerant($gerant),
+        );
 
         return $this->json($reservations);
+    }
+
+    // GET /api/mon-cinema/reservations/code/CX-7K4M2 : retrouver une réservation à l'accueil
+    #[Route('/api/mon-cinema/reservations/code/{code}', name: 'reservations_par_code', requirements: ['code' => '[A-Za-z0-9\-]+'], methods: ['GET'])]
+    #[IsGranted('ROLE_GERANT')]
+    public function chercher_par_code(string $code, #[CurrentUser] Utilisateur $gerant, ReservationRepository $depot_reservations): JsonResponse
+    {
+        $reservation = $depot_reservations->findOneBy(['code' => $this->normaliser_code($code)]);
+
+        // Le code d'un autre cinéma reçoit la même réponse qu'un code inconnu : on ne révèle rien
+        if ($reservation === null || ! $this->est_le_gerant_de($reservation, $gerant)) {
+            return $this->json(['message' => 'Aucune réservation avec ce code dans vos cinémas.'], 404);
+        }
+
+        return $this->json($this->decrire_pour_gerant($reservation));
+    }
+
+    // POST /api/reservations/8/venue : pointer la réservation (la personne s'est présentée)
+    #[Route('/api/reservations/{id}/venue', name: 'reservations_pointer', requirements: ['id' => '\d+'], methods: ['POST'])]
+    #[IsGranted('ROLE_GERANT')]
+    public function pointer(Reservation $reservation, #[CurrentUser] Utilisateur $gerant, EntityManagerInterface $gestionnaire): JsonResponse
+    {
+        if (! $this->est_le_gerant_de($reservation, $gerant)) {
+            throw $this->createAccessDeniedException();
+        }
+
+        if ($reservation->est_annulee) {
+            return $this->json(['message' => 'Cette réservation est annulée.'], 409);
+        }
+        if ($reservation->est_venue) {
+            return $this->json(['message' => 'Cette réservation est déjà pointée à ' . $reservation->venue_le->format('H\hi') . '.'], 409);
+        }
+
+        $maintenant = new \DateTimeImmutable();
+        if ($reservation->seance->date_heure > $maintenant->modify('+' . self::POINTAGE_HEURES_AVANT . ' hours')) {
+            return $this->json(['message' => 'Trop tôt : le pointage ouvre ' . self::POINTAGE_HEURES_AVANT . ' heures avant la séance.'], 409);
+        }
+
+        $reservation->est_venue = true;
+        $reservation->venue_le = $maintenant;
+        $gestionnaire->flush();
+
+        return $this->json($this->decrire_pour_gerant($reservation));
+    }
+
+    // DELETE /api/reservations/8/venue : corriger une erreur de pointage
+    #[Route('/api/reservations/{id}/venue', name: 'reservations_annuler_pointage', requirements: ['id' => '\d+'], methods: ['DELETE'])]
+    #[IsGranted('ROLE_GERANT')]
+    public function annuler_pointage(Reservation $reservation, #[CurrentUser] Utilisateur $gerant, EntityManagerInterface $gestionnaire): JsonResponse
+    {
+        if (! $this->est_le_gerant_de($reservation, $gerant)) {
+            throw $this->createAccessDeniedException();
+        }
+
+        $reservation->est_venue = false;
+        $reservation->venue_le = null;
+        $gestionnaire->flush();
+
+        return $this->json($this->decrire_pour_gerant($reservation));
     }
 
     // DELETE /api/reservations/8 : annuler une réservation (le spectateur, ou le gérant du cinéma)
@@ -132,6 +181,9 @@ class ReservationController extends AbstractController
 
         if ($reservation->est_annulee) {
             return $this->json(['message' => 'Cette réservation est déjà annulée.'], 409);
+        }
+        if ($reservation->est_venue) {
+            return $this->json(['message' => 'Cette réservation a déjà été pointée à l\'accueil.'], 409);
         }
         if ($seance->date_heure <= $maintenant) {
             return $this->json(['message' => 'La séance a déjà commencé.'], 409);
@@ -174,5 +226,47 @@ class ReservationController extends AbstractController
         $alertes_place->prevenir($seance);
 
         return $this->json($reservation, 200, [], ['groups' => ['lecture']]);
+    }
+
+    private function est_le_gerant_de(Reservation $reservation, Utilisateur $gerant): bool
+    {
+        return $reservation->seance->cinema->gerant?->id === $gerant->id;
+    }
+
+    // "cx-7k4m2", "CX7K4M2" ou "7K4M2" deviennent tous "CX-7K4M2"
+    private function normaliser_code(string $code): string
+    {
+        $code = strtoupper(preg_replace('/\s+/', '', $code));
+
+        // Le préfixe CX (avec ou sans tiret) est facultatif : on garde les 5 caractères du code
+        if (preg_match('/^(?:CX-?)?([A-Z0-9]{5})$/', $code, $morceaux)) {
+            return 'CX-' . $morceaux[1];
+        }
+
+        return $code;
+    }
+
+    // Ce que le gérant voit d'une réservation : le NOM du spectateur, jamais son e-mail
+    private function decrire_pour_gerant(Reservation $reservation): array
+    {
+        return [
+            'id' => $reservation->id,
+            'code' => $reservation->code,
+            'nombre_places' => $reservation->nombre_places,
+            'est_annulee' => $reservation->est_annulee,
+            'est_venue' => $reservation->est_venue,
+            'venue_le' => $reservation->venue_le?->format(\DATE_ATOM),
+            'spectateur' => $reservation->utilisateur?->nom ?? 'Compte supprimé',
+            'seance' => [
+                'id' => $reservation->seance->id,
+                'cinema_id' => $reservation->seance->cinema->id,
+                'film' => $reservation->seance->film->titre,
+                'salle' => $reservation->seance->salle,
+                'version' => $reservation->seance->version,
+                'date_heure' => $reservation->seance->date_heure->format(\DATE_ATOM),
+                'nombre_places' => $reservation->seance->nombre_places,
+                'places_reservees' => $reservation->seance->places_reservees,
+            ],
+        ];
     }
 }

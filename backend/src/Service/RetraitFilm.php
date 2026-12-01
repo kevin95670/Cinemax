@@ -39,6 +39,11 @@ class RetraitFilm
         // Regroupement par personne : { id_utilisateur : { utilisateur, codes } }
         $par_personne = [];
         foreach ($reservations as $reservation) {
+            // Réservation d'un compte supprimé : personne à prévenir
+            if ($reservation->utilisateur === null) {
+                continue;
+            }
+
             $par_personne[$reservation->utilisateur->id]['utilisateur'] = $reservation->utilisateur;
             $par_personne[$reservation->utilisateur->id]['codes'][] = $reservation->code;
         }

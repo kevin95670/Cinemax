@@ -27,7 +27,7 @@ class ReservationVoter extends Voter
             return false;
         }
 
-        $est_le_spectateur = $reservation->utilisateur->id === $utilisateur->id;
+        $est_le_spectateur = $reservation->utilisateur?->id === $utilisateur->id;
         $est_le_gerant = $reservation->seance->cinema->gerant?->id === $utilisateur->id;
 
         return $est_le_spectateur || $est_le_gerant;

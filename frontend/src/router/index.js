@@ -20,6 +20,12 @@ const routeur = createRouter({
       meta: { exigeConnexion: true },
     },
     {
+      path: "/mes-favoris",
+      name: "mes-favoris",
+      component: () => import("@/pages/PageMesFavoris.vue"),
+      meta: { exigeConnexion: true },
+    },
+    {
       path: "/profil",
       name: "profil",
       component: () => import("@/pages/PageProfil.vue"),
@@ -54,6 +60,28 @@ const routeur = createRouter({
       name: "mes-films",
       component: () => import("@/pages/PageMesFilms.vue"),
       meta: { exigeConnexion: true, exigeGerant: true },
+    },
+    {
+      path: "/espace-gerant/pointage",
+      name: "pointage",
+      component: () => import("@/pages/PagePointage.vue"),
+      meta: { exigeConnexion: true, exigeGerant: true },
+    },
+    {
+      path: "/espace-gerant/statistiques",
+      name: "statistiques",
+      component: () => import("@/pages/PageStatistiques.vue"),
+      meta: { exigeConnexion: true, exigeGerant: true },
+    },
+    {
+      path: "/mot-de-passe-oublie",
+      name: "mot-de-passe-oublie",
+      component: () => import("@/pages/PageMotDePasseOublie.vue"),
+    },
+    {
+      path: "/reinitialiser-mot-de-passe",
+      name: "reinitialisation",
+      component: () => import("@/pages/PageReinitialisation.vue"),
     },
   ],
 });
