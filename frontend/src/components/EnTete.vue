@@ -127,13 +127,13 @@ async function deconnecter() {
 <template>
   <!-- relative z-40 : l'en-tête passe au-dessus du contenu de la page, donc ses menus aussi -->
   <header class="relative z-40 border-b border-orange bg-barre">
-    <div class="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-x-4 px-4 md:min-h-20 md:gap-x-8 md:px-6">
-      <RouterLink :to="{ name: 'accueil' }" aria-label="Cinemax, retour à l'accueil" class="flex items-center gap-2.5">
+    <div class="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-x-2 px-3 md:min-h-20 md:gap-x-8 md:px-6">
+      <RouterLink :to="{ name: 'accueil' }" aria-label="Cinemax, retour à l'accueil" class="flex shrink-0 items-center gap-2">
         <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
           <rect width="32" height="32" rx="8" fill="#FF8A1F" />
           <polygon points="12,9 12,23 24,16" fill="#1A0F05" />
         </svg>
-        <span class="text-xl font-extrabold tracking-[0.14em] md:text-2xl">CINEMAX</span>
+        <span class="text-lg font-extrabold tracking-[0.08em] md:text-2xl md:tracking-[0.14em]">CINEMAX</span>
       </RouterLink>
 
       <!-- ORDINATEUR : la navigation et la recherche dans la barre -->
@@ -154,12 +154,12 @@ async function deconnecter() {
       <BarreRecherche v-if="!estMobile" class="w-full max-w-xs flex-1" />
 
       <!-- À droite : sur téléphone « loupe, cloche, burger, avatar » ; sur ordinateur « cloche, avatar » -->
-      <div class="flex items-center gap-1 md:gap-3">
+      <div class="flex shrink-0 items-center gap-0.5 md:gap-3">
         <!-- Loupe (téléphone) : déroule le champ de recherche -->
         <button
           v-if="estMobile"
           type="button"
-          class="flex size-11 items-center justify-center rounded-full text-texte-secondaire hover:bg-white/10 hover:text-white"
+          class="flex size-10 items-center justify-center rounded-full text-texte-secondaire hover:bg-white/10 hover:text-white"
           :aria-expanded="rechercheOuverte"
           aria-label="Rechercher un film"
           @click="basculerRecherche"
@@ -176,7 +176,7 @@ async function deconnecter() {
         <button
           v-if="estMobile"
           type="button"
-          class="flex size-11 items-center justify-center rounded-full text-texte-secondaire hover:bg-white/10 hover:text-white"
+          class="flex size-10 items-center justify-center rounded-full text-texte-secondaire hover:bg-white/10 hover:text-white"
           :aria-expanded="burgerOuvert"
           aria-controls="menu-burger"
           aria-label="Menu"
@@ -192,7 +192,7 @@ async function deconnecter() {
         <div v-if="utilisateurStore.utilisateur" ref="conteneurMenu" class="relative">
           <button
             type="button"
-            class="flex size-11 items-center justify-center rounded-full bg-orange text-base font-extrabold text-texte-sur-orange md:size-12 md:text-lg"
+            class="flex size-10 items-center justify-center rounded-full bg-orange text-sm font-extrabold text-texte-sur-orange md:size-12 md:text-lg"
             aria-haspopup="menu"
             :aria-expanded="menuOuvert"
             :aria-label="'Menu de ' + utilisateurStore.utilisateur.nom"

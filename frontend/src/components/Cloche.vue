@@ -81,7 +81,7 @@ watch(() => route.fullPath, () => (ouvert.value = false));
   <div ref="conteneur" class="relative">
     <button
       type="button"
-      class="relative flex size-12 items-center justify-center rounded-full bg-surface hover:bg-white/10"
+      class="relative flex size-10 items-center justify-center rounded-full bg-surface hover:bg-white/10 md:size-12"
       :aria-label="nonLues > 0 ? `Notifications, ${nonLues} non lues` : 'Notifications'"
       aria-haspopup="true"
       :aria-expanded="ouvert"
@@ -100,10 +100,11 @@ watch(() => route.fullPath, () => (ouvert.value = false));
       </span>
     </button>
 
-    <!-- absolute : la liste flotte sous la cloche sans changer la taille de l'en-tête -->
+    <!-- Téléphone : fixed, la liste occupe la largeur de l'écran sous l'en-tête, elle ne peut donc pas déborder.
+         Ordinateur (md) : absolute, elle flotte sous la cloche sans changer la taille de l'en-tête. -->
     <div
       v-if="ouvert"
-      class="absolute top-full right-0 z-50 mt-3 w-80 max-w-[90vw] overflow-hidden rounded-xl border border-orange bg-surface shadow-2xl shadow-black/60"
+      class="fixed top-[4.25rem] right-3 left-3 z-50 overflow-hidden rounded-xl border border-orange bg-surface shadow-2xl shadow-black/60 md:absolute md:top-full md:right-0 md:left-auto md:mt-3 md:w-80"
     >
       <p class="bg-barre px-4 py-3 font-bold">Notifications</p>
 
