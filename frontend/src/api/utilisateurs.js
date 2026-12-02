@@ -1,46 +1,70 @@
-import { appelerApi } from "./client";
+import { computed, ref } from "vue";
+import { defineStore } from "pinia";
+import * as apiUtilisateurs from "@/api/utilisateurs";
 
-// POST /api/inscription -> AuthentificationController::inscrire
-export function inscrire(donnees) {
-  return appelerApi("/api/inscription", { method: "POST", donnees });
+// Petite marque gardée dans le navigateur : "cette personne s'est déjà connectée".
+// Sans elle, un visiteur sans compte déclencherait un appel qui répond 401 (normal,
+// mais Chrome le signale comme une erreur dans la console et PageSpeed le note).
+const MARQUE_SESSION = "cinemax_session";
+
+function lireMarque() {
+  try {
+    return localStorage.getItem(MARQUE_SESSION) === "1";
+  } catch {
+    return true; // stockage indisponible : on interroge l'API, comme avant
+  }
 }
 
-// POST /api/connexion -> AuthentificationController::connecter
-export function connecter(donnees) {
-  return appelerApi("/api/connexion", { method: "POST", donnees });
+function ecrireMarque(valeur) {
+  try {
+    if (valeur) localStorage.setItem(MARQUE_SESSION, "1");
+    else localStorage.removeItem(MARQUE_SESSION);
+  } catch {
+    // rien à faire
+  }
 }
 
-// POST /api/deconnexion -> AuthentificationController::deconnecter
-export function deconnecter() {
-  return appelerApi("/api/deconnexion", { method: "POST" });
-}
+export const useUtilisateurStore = defineStore("utilisateur", () => {
+  // ref : valeur réactive, l'écran se met à jour quand elle change (comme useState)
+  const utilisateur = ref(null);                  // null = personne n'est connecté
+  const chargementUtilisateur = ref(true);
 
-// GET /api/utilisateur -> la personne connectée (erreur 401 si personne)
-export function recupererUtilisateurConnecte() {
-  return appelerApi("/api/utilisateur");
-}
+  // computed : valeur calculée à partir d'autres, mise à jour automatiquement
+  const estGerant = computed(() => utilisateur.value?.role === "gerant");
 
-// PUT /api/utilisateur -> ProfilController::modifier (le nom). Renvoie la personne mise à jour.
-export function modifierProfil(donnees) {
-  return appelerApi("/api/utilisateur", { method: "PUT", donnees });
-}
+  // Au démarrage : on demande à l'API qui est connecté (grâce au cookie de session),
+  // mais seulement si cette personne s'est déjà connectée sur cet appareil.
+  async function chargerUtilisateurConnecte() {
+    if (!lireMarque()) {
+      utilisateur.value = null;
+      chargementUtilisateur.value = false;
+      return;
+    }
+    try {
+      utilisateur.value = await apiUtilisateurs.recupererUtilisateurConnecte();
+    } catch {
+      utilisateur.value = null;                   // 401 = session expirée : on oublie la marque
+      ecrireMarque(false);
+    } finally {
+      chargementUtilisateur.value = false;
+    }
+  }
 
-// PUT /api/utilisateur/mot-de-passe -> ProfilController::changer_mot_de_passe
-export function changerMotDePasse(donnees) {
-  return appelerApi("/api/utilisateur/mot-de-passe", { method: "PUT", donnees });
-}
+  async function sInscrire(donnees) {
+    utilisateur.value = await apiUtilisateurs.inscrire(donnees);   // l'API connecte après l'inscription
+    ecrireMarque(true);
+  }
 
-// POST /api/mot-de-passe-oublie -> envoie le lien par e-mail (même réponse que le compte existe ou non)
-export function demanderReinitialisation(email) {
-  return appelerApi("/api/mot-de-passe-oublie", { method: "POST", donnees: { email } });
-}
+  async function seConnecter(identifiants) {
+    utilisateur.value = await apiUtilisateurs.connecter(identifiants);
+    ecrireMarque(true);
+  }
 
-// POST /api/mot-de-passe-reinitialise -> choisit le nouveau mot de passe avec le jeton du lien
-export function reinitialiserMotDePasse(donnees) {
-  return appelerApi("/api/mot-de-passe-reinitialise", { method: "POST", donnees });
-}
+  async function seDeconnecter() {
+    await apiUtilisateurs.deconnecter();
+    utilisateur.value = null;
+    ecrireMarque(false);
+  }
 
-// DELETE /api/utilisateur -> supprime le compte (il faut redonner le mot de passe)
-export function supprimerCompte(motDePasse) {
-  return appelerApi("/api/utilisateur", { method: "DELETE", donnees: { mot_de_passe: motDePasse } });
-}
+  return { utilisateur, chargementUtilisateur, estGerant, chargerUtilisateurConnecte, sInscrire, seConnecter, seDeconnecter };
+});
