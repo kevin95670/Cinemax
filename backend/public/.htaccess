@@ -1,0 +1,20 @@
+# Apache (Hostinger) : toute adresse qui n'est pas un vrai fichier va à index.php (Symfony)
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Transmettre l'en-tête Authorization à PHP
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Un vrai fichier (image, css, js, affiche envoyée) est servi tel quel
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+
+    # Tout le reste passe par Symfony
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# Jamais de listing de dossier
+Options -Indexes

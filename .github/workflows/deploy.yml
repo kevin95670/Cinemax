@@ -1,0 +1,78 @@
+name: Déploiement
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploiement
+  cancel-in-progress: false
+
+jobs:
+  deploiement:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      DOSSIER_SERVEUR: domains/cinemax.kevinleonard.fr/symfony
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Construire le site Vue
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, pdo_mysql, curl, fileinfo
+          coverage: none
+
+      - name: Installer les dépendances PHP (sans les outils de développement)
+        working-directory: backend
+        env:
+          APP_ENV: prod
+        run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Mettre le site Vue dans le dossier public de Symfony
+        run: |
+          cp -r frontend/dist/. backend/public/
+          mv backend/public/index.html backend/public/app.html
+
+      - name: Préparer la connexion SSH
+        env:
+          CLE_PRIVEE: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$CLE_PRIVEE" | tr -d '\r' > ~/.ssh/cle_deploiement
+          chmod 600 ~/.ssh/cle_deploiement
+          ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts
+
+      - name: Envoyer les fichiers sur Hostinger
+        # On n'écrase jamais : le .env.local du serveur (secrets), les logs/caches, les affiches envoyées
+        run: >-
+          rsync -az --delete
+          -e "ssh -p $SSH_PORT -i ~/.ssh/cle_deploiement"
+          --exclude='/.env.local'
+          --exclude='/var/'
+          --exclude='/public/uploads/'
+          --exclude='/node_modules'
+          --exclude='/tests/'
+          backend/ "$SSH_USER@$SSH_HOST:$DOSSIER_SERVEUR/"
+
+      - name: Migrations et cache sur le serveur
+        run: >-
+          ssh -p "$SSH_PORT" -i ~/.ssh/cle_deploiement "$SSH_USER@$SSH_HOST"
+          "cd $DOSSIER_SERVEUR && mkdir -p var public/uploads/affiches
+          && /opt/alt/php83/usr/bin/php bin/console doctrine:migrations:migrate -n --env=prod
+          && /opt/alt/php83/usr/bin/php bin/console cache:clear --env=prod"
