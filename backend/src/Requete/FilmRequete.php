@@ -30,7 +30,7 @@ class FilmRequete
     #[Assert\Length(max: 255, maxMessage: 'La liste des acteurs ne peut pas dépasser 255 caractères.')]
     public ?string $acteurs = null;
 
-    #[Assert\Url(protocols: ['http', 'https'], message: "Ce lien n'est pas une adresse valide.")]
+    #[Assert\Url(protocols: ['http', 'https'], requireTld: true, message: "Ce lien n'est pas une adresse valide.")]
     #[Assert\Length(max: 255, maxMessage: 'Le lien ne peut pas dépasser 255 caractères.')]
     public ?string $bande_annonce_url = null;
 }
