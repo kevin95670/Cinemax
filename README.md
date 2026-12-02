@@ -1,107 +1,76 @@
 # Cinemax
 
-Un site pour **trouver les films et les séances des cinémas près de chez soi**. Les particuliers cherchent un film, réservent des places (à régler à l'accueil du cinéma) et sont prévenus quand un film sort près de chez eux. Les professionnels (cinémas) indiquent où ils se trouvent et programment leurs films et leurs séances.
+Un site pour **trouver les séances de cinéma près de chez soi et réserver ses places**.
 
-C'est un projet personnel de démonstration : une API **Symfony** et un site **Vue.js**, avec **Tailwind CSS**, testés automatiquement et déployés à chaque `git push`.
+On cherche un film, on voit quels cinémas le jouent autour de soi, du plus proche au plus éloigné, et on réserve. On règle sur place, à l'accueil du cinéma : il n'y a pas de paiement en ligne.
 
-> Projet en cours de construction : l'environnement de développement est en place, le reste arrive étape par étape.
+C'est un projet personnel de démonstration, construit avec Symfony pour l'API et Vue.js pour le site.
 
-## Technologies
+**Site en ligne : https://cinemax.kevinleonard.fr**
 
-| Partie | Outils |
-|---|---|
-| API | Symfony 7.4 (PHP 8.3), Doctrine, Messenger |
-| Site | Vue.js, Vite, Vue Router, Pinia, Tailwind CSS 4 |
-| Base de données | MySQL 8.4 |
-| Développement | Docker Compose (PHP-FPM, nginx, MySQL, Redis, Mailpit, Vite) |
-| Mise en ligne | GitHub Actions, déploiement par SSH et `rsync` (à venir) |
+Pour essayer sans créer de compte :
 
-## Architecture
+| Compte | E-mail | Mot de passe |
+|---|---|---|
+| Spectateur | `spectateur@cinemax.test` | `motdepasse` |
+| Gérant de cinéma | `gerant@cinemax.test` | `motdepasse` |
 
-- En ligne, le site et l'API seront servis par **le même domaine** : Vue.js à la racine, l'API sous `/api`.
-- En local, le site (port 5173) et l'API (port 8000) sont deux serveurs séparés. Pour que le navigateur ne voie qu'un seul domaine, Vite transmet à l'API tout ce qui commence par `/api` (proxy). Le site appelle donc simplement `/api/...`, sans configuration CORS.
+Vous pouvez aussi vous inscrire. C'est un site de démonstration : n'y saisissez pas de vraies données.
 
-```
-backend/    API Symfony (contrôleurs, entités, tests)
-frontend/   Site Vue.js (pages, composants, appels à l'API)
-.github/    Workflow de déploiement (à venir)
-```
+## Ce que fait le site
 
-## Ce qu'il faut installer
+**Pour les spectateurs**
+- Chercher un film par titre ou par genre, et voir les prochaines sorties.
+- Voir les séances près de soi, avec le bouton « Près de moi » ou en indiquant une ville.
+- Filtrer les séances : version française ou originale sous-titrée, moment de la journée, services du cinéma.
+- Réserver jusqu'à 6 places et recevoir un code à présenter à l'accueil. On peut annuler jusqu'à 1 heure avant la séance.
+- Mettre des films en favoris, laisser un avis après avoir vu un film.
+- Demander à être prévenu quand un film sera programmé près de chez soi, ou quand une place se libère.
+- Recevoir des notifications dans le site et par e-mail.
+- Gérer son compte : changer son nom ou son mot de passe, retrouver son mot de passe oublié, supprimer son compte.
 
-- **Docker Desktop** (sous Windows : avec WSL 2, et de préférence le projet rangé dans le système de fichiers de WSL, plus rapide)
-- **Git**
-- Un éditeur de code, par exemple VS Code
+**Pour les gérants de cinéma**
+- Créer un ou plusieurs cinémas, ajouter des films avec leur affiche et leur bande-annonce.
+- Programmer des séances, une par une ou en série.
+- Voir les réservations, pointer les spectateurs à leur arrivée, annuler une réservation.
+- Retirer un film de la programmation, modérer les avis.
+- Suivre des statistiques : taux de remplissage, présence, annulations.
 
-Il n'y a **rien d'autre à installer** : PHP, Composer, Node et MySQL tournent dans les conteneurs.
+## Les outils utilisés
 
-> Si le projet Collectif tourne déjà, arrête-le d'abord (`docker compose down` dans son dossier) : les deux projets utilisent les mêmes ports (8000, 5173, 3306, 8025).
+- **API** : Symfony (PHP), avec une base de données MySQL.
+- **Site** : Vue.js et Tailwind CSS.
+- **En local** : Docker.
+- **Mise en ligne** : GitHub Actions envoie le site sur l'hébergement à chaque mise à jour.
 
-## Première installation (une seule fois)
+## Lancer le projet sur son ordinateur
 
-Depuis la racine du projet.
-
-**1. Construire l'image PHP**
-
-```bash
-docker compose build php
-```
-
-**2. Créer l'API Symfony** (dans `backend/`)
-
-`backend/` contient déjà notre route de test (`SanteController.php`). Symfony est créé dans un dossier temporaire puis copié **sans écraser** nos fichiers (`cp -an`) :
-
-```bash
-docker compose run --rm --no-deps -T php sh -c "composer create-project 'symfony/skeleton:7.4.*' tmp-symfony --no-interaction && cp -an tmp-symfony/. . && rm -rf tmp-symfony && composer config extra.symfony.docker false"
-```
-
-La dernière partie empêche Symfony d'ajouter son propre fichier Docker : on a déjà le nôtre.
-
-**3. Créer le site Vue.js** (dans `frontend/`)
-
-`frontend/` contient déjà `vite.config.js` (avec le proxy `/api`) et `src/assets/main.css` (avec Tailwind et les couleurs orange). Même principe : on ne les écrase pas.
-
-```bash
-docker compose run --rm --no-deps -T frontend sh -c "npm create vue@latest -- --router --pinia --eslint tmp-vue && cp -an tmp-vue/. . && rm -rf tmp-vue && npm install && npm install tailwindcss @tailwindcss/vite"
-```
-
-**4. Démarrer**
+Il faut avoir installé Docker.
 
 ```bash
 docker compose up -d --build
 ```
 
-## Vérifier que tout fonctionne
-
-| Adresse | Résultat attendu |
-|---|---|
-| http://localhost:8000/api/sante | `{"statut":"ok"}` (nginx, PHP et Symfony fonctionnent) |
-| http://localhost:5173 | La page d accueil Vue.js |
-| http://localhost:5173/api/sante | Le même JSON (le proxy Vite fonctionne) |
-| http://localhost:8025 | Mailpit, la boîte mail de test |
+Puis, une seule fois, préparer l'API et la base :
 
 ```bash
-docker compose exec mysql mysql -ucinemax -psecret -e "SHOW DATABASES;"   # doit lister cinemax
-docker compose exec redis redis-cli ping                                   # doit répondre PONG
+docker compose exec php composer install
+docker compose exec php bin/console doctrine:migrations:migrate -n
+docker compose exec php bin/console doctrine:fixtures:load -n
 ```
 
-## Commandes utiles
+Le site est alors disponible sur http://localhost:5173. Les e-mails envoyés par le site se lisent sur http://localhost:8025.
+
+## Lancer les tests
 
 ```bash
-docker compose up -d                      # démarrer
-docker compose down                       # arrêter (la base est conservée)
-docker compose logs -f php                # voir les journaux d'un service
-docker compose exec php bin/console       # lancer une commande Symfony
-docker compose exec php composer require  # ajouter un paquet PHP
-docker compose exec frontend npm install  # ajouter un paquet JavaScript
+docker compose exec php bin/phpunit
 ```
 
-Pour repartir d'une base vide : `docker compose down -v` (le `-v` supprime aussi les volumes, donc la base de données).
+## Organisation du projet
 
-## Tests
-
-À venir : les tests tourneront sur une base de test séparée, pour ne jamais toucher à la base de développement.
-
-## Déploiement
-
-À venir : chaque `git push` sur `master` lancera un workflow GitHub Actions (tests, construction du site, envoi par `rsync`, migrations).
+```
+backend/    L'API (Symfony)
+frontend/   Le site (Vue.js)
+.github/    La mise en ligne automatique
+```

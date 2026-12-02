@@ -1,0 +1,55 @@
+name: Tests
+
+# À chaque push et chaque pull request : on lance les tests de l'API.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    # Une base MySQL jetable, pour les tests seulement
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: cinemax
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      APP_ENV: test
+      DATABASE_URL: "mysql://root:root@127.0.0.1:3306/cinemax?serverVersion=8.4&charset=utf8mb4"
+      MAILER_DSN: "null://null"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, pdo_mysql, curl, fileinfo
+          coverage: none
+
+      - name: Installer les dépendances PHP
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist
+
+      # En environnement de test, Symfony ajoute « _test » au nom de la base : on la crée, puis ses tables
+      - name: Créer la base de test et ses tables
+        working-directory: backend
+        run: |
+          php bin/console doctrine:database:create --if-not-exists
+          php bin/console doctrine:migrations:migrate -n
+
+      - name: Lancer les tests
+        working-directory: backend
+        run: php bin/phpunit
