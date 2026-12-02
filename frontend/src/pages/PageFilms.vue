@@ -85,7 +85,7 @@ function formaterDateSortie(date) {
 
 <template>
   <section class="mx-auto max-w-6xl px-6 py-12">
-    <h1 class="text-5xl font-extrabold">{{ prochainement ? "Prochainement" : "Tous les films" }}</h1>
+    <h1 class="text-4xl font-extrabold md:text-5xl">{{ prochainement ? "Prochainement" : "Tous les films" }}</h1>
 
     <!-- Les deux listes -->
     <div class="mt-5 flex gap-2">
