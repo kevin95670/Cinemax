@@ -7,10 +7,14 @@ import { listerCinemasProches } from "@/api/position";
 import { reserver } from "@/api/reservations";
 import { usePositionStore } from "@/stores/position";
 import { useUtilisateurStore } from "@/stores/utilisateur";
+import { analyserBandeAnnonce } from "@/outils/bandeAnnonce";
+import { creerFiltresVides, filtrerSeances, filtresActifs } from "@/outils/filtresSeances";
 import ChoixPosition from "@/components/ChoixPosition.vue";
 import AlerteFilm from "@/components/AlerteFilm.vue";
 import AlertePlace from "@/components/AlertePlace.vue";
 import BoutonFavori from "@/components/BoutonFavori.vue";
+import AvisFilm from "@/components/AvisFilm.vue";
+import FiltresSeances from "@/components/FiltresSeances.vue";
 
 const route = useRoute();
 const routeur = useRouter();
@@ -24,6 +28,9 @@ const tousLesFilms = ref([]);
 const seances = ref([]);
 const chargement = ref(true);
 const jourChoisi = ref(null);
+
+// Les filtres de séances : version, moment de la journée, services du cinéma
+const filtres = ref(creerFiltresVides());
 
 // Proximité : le rayon choisi (10, 25, 50, 100 ou "tous") et les cinémas proches renvoyés par l'API.
 // cinemasProches vaut null tant qu'on n'a pas de position : alors on ne filtre rien.
@@ -43,15 +50,21 @@ const avertissement = ref("");
 // id du cinéma → distance en km (seulement pour les cinémas renvoyés par l'API)
 const distances = computed(() => new Map((cinemasProches.value ?? []).map((cinema) => [cinema.id, cinema.distance_km])));
 
-// Les séances montrées : celles qui n'ont pas commencé, et (avec une position) seulement celles
-// des cinémas dans le rayon choisi.
-const seancesAffichees = computed(() => {
+// La bande-annonce : lecteur intégré (YouTube, Vimeo), simple lien, ou rien
+const bandeAnnonce = computed(() => analyserBandeAnnonce(film.value?.bande_annonce_url));
+
+// Les séances à venir dans le rayon choisi, avant les filtres de version / moment / services.
+const seancesDansLeRayon = computed(() => {
   // On cache les séances déjà commencées : la page peut être restée ouverte longtemps
   const aVenir = seances.value.filter((seance) => new Date(seance.date_heure) > new Date());
 
   if (cinemasProches.value === null || rayon.value === "tous") return aVenir;
   return aVenir.filter((seance) => distances.value.has(seance.cinema.id));
 });
+
+// Les séances montrées : celles du rayon qui respectent aussi les filtres.
+const seancesAffichees = computed(() => filtrerSeances(seancesDansLeRayon.value, filtres.value));
+const filtresSontActifs = computed(() => filtresActifs(filtres.value));
 
 // Séances groupées par jour : { "2026-11-29": [séance, …], … }
 // Dans un jour : du cinéma le plus proche au plus loin (s'il y a une position), puis par heure.
@@ -72,14 +85,14 @@ const seancesParJour = computed(() => {
 });
 
 const jours = computed(() => Object.keys(seancesParJour.value).sort());
-// Le jour affiché : celui choisi s'il existe encore (le filtre de rayon peut le faire disparaître), sinon le premier
+// Le jour affiché : celui choisi s'il existe encore (un filtre peut le faire disparaître), sinon le premier
 const jourActif = computed(() => (jours.value.includes(jourChoisi.value) ? jourChoisi.value : (jours.value[0] ?? null)));
 const seancesDuJour = computed(() => seancesParJour.value[jourActif.value] ?? []);
 
 const estSpectateur = computed(() => utilisateurStore.utilisateur?.role === "spectateur");
 const maximumPlaces = computed(() => Math.min(6, seanceChoisie.value?.places_restantes ?? 1));
 
-// Les cinémas qui jouent le film (dans le rayon), du plus proche au plus loin
+// Les cinémas qui jouent le film (dans le rayon, avec les filtres), du plus proche au plus loin
 const cinemas = computed(() => {
   const parId = new Map();
   for (const seance of seancesAffichees.value) parId.set(seance.cinema.id, seance.cinema);
@@ -128,6 +141,7 @@ async function charger() {
   chargement.value = true;
   seanceChoisie.value = null;
   avertissement.value = "";
+  filtres.value = creerFiltresVides();
   const id = Number(route.params.id);
   // Pas d'endpoint « un seul film » : on prend la liste et on cherche (peu de films, c'est léger)
   tousLesFilms.value = await listerFilms();
@@ -264,6 +278,33 @@ async function confirmer() {
         </div>
       </div>
 
+      <!-- Bande-annonce -->
+      <section v-if="bandeAnnonce" class="mt-12">
+        <h2 class="mb-4 text-3xl font-extrabold">Bande-annonce</h2>
+
+        <div v-if="bandeAnnonce.type === 'integree'" class="aspect-video w-full max-w-3xl overflow-hidden rounded-lg bg-surface">
+          <iframe
+            :src="bandeAnnonce.adresse"
+            :title="'Bande-annonce de ' + film.titre"
+            class="h-full w-full"
+            loading="lazy"
+            allowfullscreen
+            allow="encrypted-media; picture-in-picture; fullscreen"
+            referrerpolicy="strict-origin-when-cross-origin"
+          ></iframe>
+        </div>
+
+        <a
+          v-else
+          :href="bandeAnnonce.adresse"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-block rounded-full bg-surface px-6 py-3 font-bold hover:text-orange"
+        >
+          ▶ Voir la bande-annonce
+        </a>
+      </section>
+
       <!-- Séances -->
       <h2 class="mt-12 mb-4 text-3xl font-extrabold">Séances</h2>
 
@@ -300,10 +341,24 @@ async function confirmer() {
         </template>
       </div>
 
-      <!-- Aucune séance (dans le rayon) : on le dit, et on propose d'être prévenu quand le film sortira -->
+      <!-- Filtres : seulement s'il y a des séances à filtrer -->
+      <FiltresSeances v-if="seancesDansLeRayon.length > 0" v-model="filtres" avec-services />
+
+      <!-- Aucune séance affichée -->
       <template v-if="jours.length === 0">
-        <p class="text-texte-secondaire">{{ messageAucuneSeance }}</p>
-        <AlerteFilm :film-id="film.id" :rayon-km="rayon === 'tous' ? 100 : rayon" />
+        <!-- Il y a des séances, mais les filtres les cachent toutes -->
+        <div v-if="seancesDansLeRayon.length > 0">
+          <p class="text-texte-secondaire">Aucune séance ne correspond à ces filtres.</p>
+          <button type="button" class="mt-2 text-sm underline hover:text-orange" @click="filtres = creerFiltresVides()">
+            Réinitialiser les filtres
+          </button>
+        </div>
+
+        <!-- Aucune séance : on le dit, et on propose d'être prévenu quand le film sortira -->
+        <template v-else>
+          <p class="text-texte-secondaire">{{ messageAucuneSeance }}</p>
+          <AlerteFilm :film-id="film.id" :rayon-km="rayon === 'tous' ? 100 : rayon" />
+        </template>
       </template>
 
       <template v-else>
@@ -398,6 +453,9 @@ async function confirmer() {
           </li>
         </ul>
       </template>
+
+      <!-- Avis -->
+      <AvisFilm :film-id="film.id" />
 
       <!-- Films similaires -->
       <section v-if="filmsSimilaires.length" class="mt-14">

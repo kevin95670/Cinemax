@@ -13,6 +13,7 @@ const route = useRoute();
 const liens = [
   { texte: "Accueil", route: "accueil" },
   { texte: "Cinémas", route: "cinemas" },
+  { texte: "Films", route: "films" },
 ];
 
 // Les liens du menu de la personne connectée. Pour en ajouter un : une ligne ici.

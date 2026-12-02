@@ -11,8 +11,11 @@ const routeur = createRouter({
     { path: "/inscription", name: "inscription", component: () => import("@/pages/PageInscription.vue") },
     { path: "/recherche", name: "recherche", component: () => import("@/pages/PageRecherche.vue") },
     { path: "/films/:id", name: "film", component: () => import("@/pages/PageFilm.vue") },
+    { path: "/films", name: "films", component: () => import("@/pages/PageFilms.vue") },
     { path: "/cinemas", name: "cinemas", component: () => import("@/pages/PageCinemas.vue") },
     { path: "/cinemas/:id", name: "cinema", component: () => import("@/pages/PageCinema.vue") },
+    // La même page que « Tous les films », réglée sur les films pas encore sortis
+    { path: "/prochainement", name: "prochainement", component: () => import("@/pages/PageFilms.vue"), props: { prochainement: true } },
     {
       path: "/mes-reservations",
       name: "mes-reservations",
@@ -83,6 +86,10 @@ const routeur = createRouter({
       name: "reinitialisation",
       component: () => import("@/pages/PageReinitialisation.vue"),
     },
+    { path: "/mentions-legales", name: "mentions-legales", component: () => import("@/pages/PageMentionsLegales.vue") },
+    { path: "/confidentialite", name: "confidentialite", component: () => import("@/pages/PageConfidentialite.vue") },
+    // Toujours en dernier : attrape toute adresse inconnue
+    { path: "/:chemin(.*)*", name: "introuvable", component: () => import("@/pages/PageIntrouvable.vue") },
   ],
 });
 
