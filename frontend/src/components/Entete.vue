@@ -18,7 +18,6 @@ const liens = [
 
 // Les liens du menu de la personne connectée. Pour en ajouter un : une ligne ici.
 // "reserve" limite un lien à un type de compte. L'API vérifiera aussi les droits,
-// pas seulement l'affichage.
 const tousLesLiensDuMenu = [
   { texte: "Mon profil", route: "profil" },
   { texte: "Mes réservations", route: "mes-reservations", reserve: "spectateur" },
