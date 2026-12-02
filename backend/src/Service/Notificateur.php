@@ -12,7 +12,7 @@ use Symfony\Component\Mime\Email;
 // Prévient une personne : une notification dans la cloche, ET un e-mail.
 class Notificateur
 {
-    public const EXPEDITEUR = 'cinemax@cinemax.test';
+    public const EXPEDITEUR = 'cinemax@cinemax.kevinleonard.fr';
 
     public function __construct(
         private EntityManagerInterface $gestionnaire,

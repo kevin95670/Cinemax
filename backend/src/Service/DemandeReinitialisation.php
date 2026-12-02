@@ -50,7 +50,7 @@ class DemandeReinitialisation
 
         $this->courrier->send(
             (new Email())
-                ->from('Cinemax <no-reply@cinemax.test>')
+                ->from('Cinemax <cinemax@cinemax.kevinleonard.fr>')
                 ->to($utilisateur->email)
                 ->subject('Cinemax : réinitialisation de votre mot de passe')
                 ->text(

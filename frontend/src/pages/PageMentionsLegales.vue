@@ -1,8 +1,7 @@
 <script setup>
-// ⚠️ À personnaliser : remplace les valeurs ci-dessous par les tiennes avant la mise en ligne.
 const editeur = {
   nom: "Votre nom ou raison sociale",
-  contact: "contact@exemple.fr",
+  contact: "cinemax@cinemax.kevinleonard.fr",
 };
 const hebergeur = {
   nom: "Hostinger International Ltd",

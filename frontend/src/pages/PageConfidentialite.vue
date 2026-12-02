@@ -1,6 +1,5 @@
 <script setup>
-// ⚠️ Remplace l'adresse de contact avant la mise en ligne.
-const contact = "contact@exemple.fr";
+const contact = "cinemax@cinemax.kevinleonard.fr";
 </script>
 
 <template>
